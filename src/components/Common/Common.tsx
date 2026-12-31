@@ -93,7 +93,7 @@ export function ToastContainer() {
               background: 'var(--surface-elevated)',
               borderColor,
               color: 'var(--text)',
-              borderRadius: 4,
+              borderRadius: 0,
               boxShadow: 'var(--shadow-popover)',
             }}
           >

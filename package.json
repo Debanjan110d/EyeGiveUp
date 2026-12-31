@@ -15,8 +15,9 @@
     "cap:sync": "npx cap sync android"
   },
   "dependencies": {
-    "@fontsource/ibm-plex-mono": "^5.2.5",
-    "@fontsource/ibm-plex-sans": "^5.2.5",
+    "@fontsource/dm-sans": "^6.0.2",
+    "@fontsource/jetbrains-mono": "^6.0.2",
+    "@fontsource/space-grotesk": "^6.0.2",
     "@huggingface/transformers": "^3.5.1",
     "dexie": "^4.0.11",
     "kokoro-js": "^1.2.1",

@@ -643,15 +643,15 @@ export function SettingsView() {
 
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="font-medium">Highlight Color:</span>
-                {(['lime', 'amber', 'cyan', 'rose'] as HighlightColor[]).map((color) => (
+                {(['red', 'steel', 'slate', 'white'] as HighlightColor[]).map((color) => (
                   <button
                     key={color}
                     type="button"
                     onClick={() => void updateSetting('highlightColor', color)}
                     className="brutal-btn px-3 py-1 text-xs capitalize"
-                    style={settings.highlightColor === color ? { borderColor: 'var(--accent)', color: 'var(--accent)' } : undefined}
+                    style={settings.highlightColor === color ? { borderColor: 'var(--accent)', background: 'var(--accent)', color: '#FFFFFF' } : undefined}
                   >
-                    {color}
+                    {color === 'red' ? 'Energy Red' : color === 'steel' ? 'Steel Blue' : color === 'slate' ? 'Slate Gray' : 'Pure White'}
                   </button>
                 ))}
               </div>

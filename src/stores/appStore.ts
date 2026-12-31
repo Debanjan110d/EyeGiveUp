@@ -175,32 +175,32 @@ function applyThemeToDom(settings: AppSettings): void {
   root.style.setProperty('--reader-font-scale', String(settings.fontScale));
 
   const palettes: Record<AppSettings['highlightColor'], { p: string; s: string; w: string; wi: string }> = {
-    lime: {
-      p: settings.theme === 'dark' ? 'rgba(163, 230, 53, 0.14)' : 'rgba(132, 204, 22, 0.2)',
-      s: settings.theme === 'dark' ? 'rgba(163, 230, 53, 0.28)' : 'rgba(132, 204, 22, 0.36)',
-      w: settings.theme === 'dark' ? 'rgba(163, 230, 53, 0.65)' : 'rgba(77, 124, 15, 0.85)',
-      wi: settings.theme === 'dark' ? '#0c0e0b' : '#ffffff',
+    red: {
+      p: settings.theme === 'dark' ? 'rgba(255, 61, 10, 0.16)' : 'rgba(255, 61, 10, 0.14)',
+      s: settings.theme === 'dark' ? 'rgba(255, 61, 10, 0.30)' : 'rgba(255, 61, 10, 0.26)',
+      w: '#FF3D0A',
+      wi: '#FFFFFF',
     },
-    amber: {
-      p: 'rgba(251, 191, 36, 0.15)',
-      s: 'rgba(251, 191, 36, 0.32)',
-      w: 'rgba(251, 191, 36, 0.72)',
-      wi: '#0c0e0b',
+    steel: {
+      p: settings.theme === 'dark' ? 'rgba(27, 43, 75, 0.55)' : 'rgba(27, 43, 75, 0.16)',
+      s: settings.theme === 'dark' ? 'rgba(40, 62, 106, 0.78)' : 'rgba(27, 43, 75, 0.28)',
+      w: '#1B2B4B',
+      wi: '#FFFFFF',
     },
-    cyan: {
-      p: 'rgba(56, 189, 248, 0.15)',
-      s: 'rgba(56, 189, 248, 0.32)',
-      w: 'rgba(56, 189, 248, 0.72)',
-      wi: '#0c0e0b',
+    slate: {
+      p: settings.theme === 'dark' ? 'rgba(168, 173, 183, 0.16)' : 'rgba(168, 173, 183, 0.25)',
+      s: settings.theme === 'dark' ? 'rgba(168, 173, 183, 0.30)' : 'rgba(168, 173, 183, 0.42)',
+      w: '#A8ADB7',
+      wi: '#150B1B',
     },
-    rose: {
-      p: 'rgba(251, 113, 133, 0.15)',
-      s: 'rgba(251, 113, 133, 0.32)',
-      w: 'rgba(251, 113, 133, 0.72)',
-      wi: '#0c0e0b',
+    white: {
+      p: settings.theme === 'dark' ? 'rgba(255, 255, 255, 0.14)' : 'rgba(21, 11, 27, 0.12)',
+      s: settings.theme === 'dark' ? 'rgba(255, 255, 255, 0.26)' : 'rgba(21, 11, 27, 0.22)',
+      w: settings.theme === 'dark' ? '#FFFFFF' : '#150B1B',
+      wi: settings.theme === 'dark' ? '#150B1B' : '#FFFFFF',
     },
   };
-  const pal = palettes[settings.highlightColor];
+  const pal = palettes[settings.highlightColor] ?? palettes.red;
   root.style.setProperty('--highlight-paragraph', pal.p);
   root.style.setProperty('--highlight-sentence', pal.s);
   root.style.setProperty('--highlight-word', pal.w);

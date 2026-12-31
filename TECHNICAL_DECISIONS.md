@@ -27,8 +27,14 @@
 - **Rationale:** Keeps document library listing, search, and sorting instantaneous even with dozens of 50+ MB textbooks stored locally.
 
 ## ADR-006: Design System & Offline Typography
-- **Decision:** Technical, minimal, modern brutalist aesthetic with crisp 1px borders, purposeful lime accent (`#a3e635` on dark `#0c0e0b`, `#3f6212` / `#84cc16` on light `#f6f7f4`), high-contrast text, 4px spacing grid, restrained corner radii (2px–8px), and zero gratuitous gradients/glassmorphism.
-- **Fonts:** `IBM Plex Sans` (UI & reading text) + `IBM Plex Mono` (timestamps, page numbers, speed, command chips, coordinates), bundled locally via `@fontsource` so no Google Fonts CDN call is ever needed offline.
+- **Decision:** Bold, industrial, editorial brutalism with sharp angular geometry (`0px` radii), asymmetrical layouts, strong rectangular color blocks, and the official 5-color **EyeGiveUp** palette:
+  - Energy Red: `#FF3D0A` (primary brand color, CTAs, active playback, progress indicators, highlights)
+  - Deep Plum Black: `#150B1B` (default app & logo background)
+  - Steel Blue: `#1B2B4B` (secondary panels & supporting UI)
+  - Slate Gray: `#A8ADB7` (muted text, separators, metadata)
+  - Pure White: `#FFFFFF` (primary typography, wordmark, clean document surfaces)
+- **Fonts:** `Space Grotesk` (headings), `DM Sans` (body), and `JetBrains Mono` (technical metadata), bundled locally via `@fontsource` so no CDN font call is ever needed offline.
+- **Logo:** Geometric eye/open-book hybrid in Energy Red `#FF3D0A` with a subtle audio waveform on Deep Plum Black `#150B1B`, paired with a Pure White `#FFFFFF` wordmark.
 
 ## ADR-007: Lazy OCR with Tesseract.js
 - **Decision:** Dynamically import `tesseract.js` only when the user requests OCR on detected scanned/low-text pages. Store extracted text + word confidence per page in `documentPages`. Warn clearly when mean confidence < 70%.

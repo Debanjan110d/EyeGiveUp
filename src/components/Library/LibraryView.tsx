@@ -91,19 +91,31 @@ export function LibraryView() {
       onDrop={onDrop}
     >
       <div className="mx-auto w-full max-w-5xl space-y-6">
-        {/* Header & primary action */}
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-4" style={{ borderColor: 'var(--border)' }}>
-          <div>
-            <p className="font-mono-tech mb-1 text-[11px] tracking-widest uppercase" style={{ color: 'var(--accent)' }}>
+        {/* Asymmetrical bold editorial hero header */}
+        <div
+          className="grid grid-cols-1 border-2 md:grid-cols-[1fr_auto]"
+          style={{ borderColor: 'var(--border)', background: 'var(--surface)' }}
+        >
+          <div className="p-5 md:p-6">
+            <p className="font-mono-tech mb-2 inline-block px-2 py-0.5 text-[10px] font-semibold tracking-widest uppercase" style={{ background: 'var(--accent)', color: '#FFFFFF' }}>
               Local Document Library
             </p>
-            <h1 className="text-2xl font-semibold tracking-tight">Your PDFs</h1>
-            <p className="mt-1 max-w-xl text-sm" style={{ color: 'var(--text-secondary)' }}>
+            <h1 className="text-3xl font-bold tracking-tight uppercase md:text-4xl">Your PDFs</h1>
+            <p className="mt-2 max-w-xl text-sm" style={{ color: 'var(--text-secondary)' }}>
               Import textbooks, lecture notes, or research papers. Files stay inside this device&apos;s IndexedDB and are never uploaded.
             </p>
           </div>
 
-          <div>
+          <div
+            className="flex flex-col justify-between gap-4 border-t-2 p-5 md:w-56 md:border-t-0 md:border-l-2"
+            style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}
+          >
+            <div>
+              <p className="font-mono-tech text-[10px] tracking-widest uppercase" style={{ color: 'var(--text-muted)' }}>
+                Indexed Locally
+              </p>
+              <p className="font-heading mt-0.5 text-2xl font-bold">{documents.length} <span className="font-mono-tech text-xs font-normal" style={{ color: 'var(--text-muted)' }}>FILES</span></p>
+            </div>
             <input
               ref={fileInputRef}
               type="file"
@@ -119,7 +131,8 @@ export function LibraryView() {
             />
             <button
               type="button"
-              className="brutal-btn brutal-btn-accent min-h-11 px-4 py-2 text-sm"
+              className="brutal-btn brutal-btn-accent min-h-12 w-full px-4 py-2 text-xs"
+              style={{ boxShadow: 'var(--shadow-popover)' }}
               onClick={() => fileInputRef.current?.click()}
             >
               <Upload size={16} />
@@ -127,6 +140,7 @@ export function LibraryView() {
             </button>
           </div>
         </div>
+        <div className="stripe-rule -mt-4 h-1.5 w-full" aria-hidden="true" />
 
         {/* Drag and drop zone */}
         {dragging && (
@@ -135,8 +149,8 @@ export function LibraryView() {
             style={{
               borderColor: 'var(--accent)',
               background: 'var(--accent-muted)',
-              color: 'var(--accent)',
-              borderRadius: 4,
+              color: 'var(--text)',
+              borderRadius: 0,
             }}
           >
             Drop PDF files here to import locally into EyeGiveUp
@@ -218,14 +232,15 @@ export function LibraryView() {
             style={{
               background: 'var(--surface)',
               borderColor: 'var(--border-strong)',
-              borderRadius: 4,
+              borderRadius: 0,
+              boxShadow: 'var(--shadow-hard)',
             }}
           >
             <div
-              className="mb-4 flex h-12 w-12 items-center justify-center border"
-              style={{ borderColor: 'var(--accent)', background: 'var(--accent-muted)', borderRadius: 4 }}
+              className="mb-4 flex h-14 w-14 items-center justify-center border-2"
+              style={{ borderColor: 'var(--accent)', background: 'var(--accent)', borderRadius: 0 }}
             >
-              <FileText size={22} style={{ color: 'var(--accent)' }} />
+              <FileText size={24} style={{ color: '#FFFFFF' }} />
             </div>
             <h2 className="text-base font-semibold">No PDFs imported yet</h2>
             <p className="mt-1.5 max-w-md text-sm" style={{ color: 'var(--text-secondary)' }}>
@@ -249,11 +264,12 @@ export function LibraryView() {
               return (
                 <article
                   key={doc.id}
-                  className="flex flex-col justify-between border p-4 transition-colors"
+                  className="flex flex-col justify-between border-2 p-4 transition-colors"
                   style={{
                     background: 'var(--surface)',
                     borderColor: isActive ? 'var(--accent)' : 'var(--border)',
-                    borderRadius: 4,
+                    borderRadius: 0,
+                    boxShadow: isActive ? 'var(--shadow-hard)' : 'none',
                   }}
                 >
                   <div>

@@ -11,7 +11,7 @@ const config = {
     cleartext: false,
   },
   android: {
-    backgroundColor: '#0c0e0b',
+    backgroundColor: '#150B1B',
     allowMixedContent: false,
   },
 };

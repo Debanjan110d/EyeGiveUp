@@ -46,8 +46,8 @@ export function TransportBar() {
       className="safe-bottom flex shrink-0 flex-col border-t"
       style={{ background: 'var(--bg-subtle)', borderColor: 'var(--border)' }}
     >
-      {/* Slim progress timeline */}
-      <div className="h-1 w-full" style={{ background: 'var(--border)' }}>
+      {/* Sharp Energy Red progress timeline */}
+      <div className="h-1.5 w-full" style={{ background: 'var(--border)' }}>
         <div
           className="h-full transition-all duration-200"
           style={{ width: `${pct}%`, background: 'var(--accent)' }}
@@ -98,7 +98,7 @@ export function TransportBar() {
           <button
             type="button"
             disabled={disabled}
-            className="brutal-btn brutal-btn-accent h-11 min-w-11 px-4 text-xs"
+            className="brutal-btn brutal-btn-accent h-11 min-w-11 px-5 text-xs"
             aria-label={isPlaying || isBusy ? 'Pause' : 'Play'}
             title="Play / Pause (Space)"
             onClick={() => void togglePlayPause()}
@@ -155,7 +155,7 @@ export function TransportBar() {
             className="brutal-btn font-mono-tech h-10 px-2.5 text-xs font-semibold"
             aria-label={`Speech speed ${settings.speechRate}x. Click to cycle.`}
             title="Cycle speech speed ([ / ])"
-            style={{ color: 'var(--accent)' }}
+            style={{ color: '#FFFFFF', background: 'var(--bg)', borderColor: 'var(--accent)' }}
           >
             {settings.speechRate.toFixed(2).replace(/\.00$/, '.0')}x
           </button>

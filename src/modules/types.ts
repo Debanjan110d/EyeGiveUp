@@ -175,7 +175,7 @@ export interface DiagnosticLogRecord {
 export type TtsEngineId = 'system' | 'kokoro';
 export type AsrEngineId = 'whisper' | 'browser';
 export type ListeningMode = 'manual' | 'continuous' | 'push-to-talk';
-export type HighlightColor = 'lime' | 'amber' | 'cyan' | 'rose';
+export type HighlightColor = 'red' | 'steel' | 'slate' | 'white';
 export type TableReadMode = 'normal' | 'structured';
 export type ThemeMode = 'dark' | 'light';
 
@@ -230,7 +230,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   highlightParagraph: true,
   highlightSentence: true,
   highlightWord: true,
-  highlightColor: 'lime',
+  highlightColor: 'red',
   autoScroll: true,
   asrEngine: 'whisper',
   whisperModelId: 'onnx-community/whisper-tiny.en',

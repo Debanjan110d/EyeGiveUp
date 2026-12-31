@@ -1,95 +1,137 @@
 @import "tailwindcss";
 
+/* ============================================================================
+   EYEGIVEUP — OFFICIAL BRAND DESIGN SYSTEM
+   Direction: Bold, industrial, editorial brutalism.
+   Palette:
+     - Energy Red:       #FF3D0A
+     - Deep Plum Black:  #150B1B
+     - Steel Blue:       #1B2B4B
+     - Slate Gray:       #A8ADB7
+     - Pure White:       #FFFFFF
+   Typography:
+     - Headings:         Space Grotesk
+     - Body:             DM Sans
+     - Technical/Mono:   JetBrains Mono
+   ============================================================================ */
+
 :root,
 html.dark {
-  --bg: #0c0e0b;
-  --bg-subtle: #11140f;
-  --surface: #151913;
-  --surface-elevated: #1c2119;
-  --surface-hover: #22281f;
-  --border: #2a3126;
-  --border-strong: #3c4636;
-  --text: #eef2ea;
-  --text-secondary: #c4ccb9;
-  --text-muted: #8b9682;
-  --accent: #a3e635;
-  --accent-hover: #bef264;
-  --accent-muted: rgba(163, 230, 53, 0.14);
-  --accent-border: rgba(163, 230, 53, 0.45);
-  --accent-ink: #0c0e0b;
-  --danger: #f87171;
-  --danger-muted: rgba(248, 113, 113, 0.14);
-  --warning: #fbbf24;
-  --warning-muted: rgba(251, 191, 36, 0.14);
-  --info: #38bdf8;
-  --info-muted: rgba(56, 189, 248, 0.14);
-  --success: #84cc16;
-  --focus-ring: #bef264;
+  --brand-red: #FF3D0A;
+  --brand-red-hover: #FF592E;
+  --brand-plum: #150B1B;
+  --brand-steel: #1B2B4B;
+  --brand-slate: #A8ADB7;
+  --brand-white: #FFFFFF;
+
+  --bg: #150B1B;              /* Deep Plum Black — default application background */
+  --bg-subtle: #1B2B4B;       /* Steel Blue — secondary panels & chrome */
+  --surface: #1B2B4B;         /* Steel Blue — supporting containers */
+  --surface-elevated: #22355C;/* Slightly lifted Steel Blue for active rows/modals */
+  --surface-hover: #283E6A;
+  --border: #3B4963;          /* Sharp architectural separator derived from Steel + Slate */
+  --border-strong: #A8ADB7;   /* Slate Gray — high-contrast rules */
+
+  --text: #FFFFFF;            /* Pure White — primary typography */
+  --text-secondary: #E4E7EC;
+  --text-muted: #A8ADB7;      /* Slate Gray — muted text & metadata */
+  --logo-wordmark: #FFFFFF;
+
+  --accent: #FF3D0A;          /* Energy Red — signature brand accent */
+  --accent-hover: #FF592E;
+  --accent-muted: rgba(255, 61, 10, 0.16);
+  --accent-border: #FF3D0A;
+  --accent-ink: #FFFFFF;      /* High-contrast Pure White on Energy Red */
+
+  --danger: #FF3D0A;
+  --danger-muted: rgba(255, 61, 10, 0.18);
+  --warning: #FFFFFF;
+  --warning-muted: rgba(27, 43, 75, 0.9);
+  --info: #A8ADB7;
+  --info-muted: rgba(27, 43, 75, 0.85);
+  --success: #FFFFFF;
+
+  --focus-ring: #FF3D0A;
   --reader-font-scale: 1;
-  --highlight-paragraph: rgba(163, 230, 53, 0.13);
-  --highlight-sentence: rgba(163, 230, 53, 0.28);
-  --highlight-word: rgba(163, 230, 53, 0.62);
-  --highlight-word-ink: #0c0e0b;
-  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.55);
+
+  --highlight-paragraph: rgba(255, 61, 10, 0.14);
+  --highlight-sentence: rgba(255, 61, 10, 0.28);
+  --highlight-word: #FF3D0A;
+  --highlight-word-ink: #FFFFFF;
+
+  --shadow-popover: 6px 6px 0px #0B050F;
+  --shadow-hard: 4px 4px 0px #FF3D0A;
+  --radius: 0px;
   color-scheme: dark;
 }
 
+/* Intentional editorial light mode using the exact same 5-color family */
 html.light {
-  --bg: #f4f5f0;
-  --bg-subtle: #ebede6;
-  --surface: #ffffff;
-  --surface-elevated: #f0f2ec;
-  --surface-hover: #e6e9e0;
-  --border: #c9cfc1;
-  --border-strong: #8f9985;
-  --text: #121610;
-  --text-secondary: #2e362a;
-  --text-muted: #56604f;
-  --accent: #4d7c0f;
-  --accent-hover: #3f6212;
-  --accent-muted: rgba(101, 163, 13, 0.14);
-  --accent-border: rgba(77, 124, 15, 0.45);
-  --accent-ink: #ffffff;
-  --danger: #b91c1c;
-  --danger-muted: rgba(185, 28, 28, 0.1);
-  --warning: #b45309;
-  --warning-muted: rgba(180, 83, 9, 0.1);
-  --info: #0369a1;
-  --info-muted: rgba(3, 105, 161, 0.1);
-  --success: #3f6212;
-  --focus-ring: #3f6212;
-  --highlight-paragraph: rgba(132, 204, 22, 0.18);
-  --highlight-sentence: rgba(132, 204, 22, 0.34);
-  --highlight-word: rgba(77, 124, 15, 0.85);
-  --highlight-word-ink: #ffffff;
-  --shadow-popover: 0 12px 32px rgba(18, 22, 16, 0.18);
+  --bg: #FFFFFF;              /* Pure White document canvas */
+  --bg-subtle: #F2F3F5;
+  --surface: #FFFFFF;
+  --surface-elevated: #EBEDF1;
+  --surface-hover: #E0E4EB;
+  --border: #A8ADB7;          /* Slate Gray */
+  --border-strong: #150B1B;   /* Deep Plum Black */
+
+  --text: #150B1B;            /* Deep Plum Black ink */
+  --text-secondary: #1B2B4B;  /* Steel Blue */
+  --text-muted: #525B6B;
+  --logo-wordmark: #150B1B;
+
+  --accent: #FF3D0A;          /* Energy Red */
+  --accent-hover: #DC3104;
+  --accent-muted: rgba(255, 61, 10, 0.12);
+  --accent-border: #FF3D0A;
+  --accent-ink: #FFFFFF;
+
+  --danger: #DC3104;
+  --danger-muted: rgba(255, 61, 10, 0.12);
+  --warning: #1B2B4B;
+  --warning-muted: rgba(27, 43, 75, 0.08);
+  --info: #1B2B4B;
+  --info-muted: rgba(27, 43, 75, 0.08);
+  --success: #150B1B;
+
+  --focus-ring: #FF3D0A;
+
+  --highlight-paragraph: rgba(255, 61, 10, 0.12);
+  --highlight-sentence: rgba(255, 61, 10, 0.24);
+  --highlight-word: #FF3D0A;
+  --highlight-word-ink: #FFFFFF;
+
+  --shadow-popover: 6px 6px 0px #150B1B;
+  --shadow-hard: 4px 4px 0px #150B1B;
   color-scheme: light;
 }
 
 html.high-contrast.dark {
-  --bg: #000000;
-  --surface: #0a0a0a;
-  --surface-elevated: #141414;
-  --border: #7a8670;
-  --border-strong: #d4e0c8;
-  --text: #ffffff;
-  --text-secondary: #f0f5ea;
-  --text-muted: #cbd5c0;
-  --accent: #bfff00;
-  --accent-ink: #000000;
+  --bg: #150B1B;
+  --bg-subtle: #150B1B;
+  --surface: #1B2B4B;
+  --surface-elevated: #1B2B4B;
+  --border: #FFFFFF;
+  --border-strong: #FFFFFF;
+  --text: #FFFFFF;
+  --text-secondary: #FFFFFF;
+  --text-muted: #E4E7EC;
+  --accent: #FF3D0A;
+  --accent-ink: #FFFFFF;
 }
 
 html.high-contrast.light {
-  --bg: #ffffff;
-  --surface: #ffffff;
-  --surface-elevated: #f2f2f2;
-  --border: #111111;
-  --border-strong: #000000;
-  --text: #000000;
-  --text-secondary: #111111;
-  --text-muted: #333333;
-  --accent: #274800;
-  --accent-ink: #ffffff;
+  --bg: #FFFFFF;
+  --bg-subtle: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-elevated: #FFFFFF;
+  --border: #150B1B;
+  --border-strong: #150B1B;
+  --text: #150B1B;
+  --text-secondary: #150B1B;
+  --text-muted: #1B2B4B;
+  --accent: #D92E00;
+  --accent-ink: #FFFFFF;
 }
 
 * {
@@ -105,7 +147,7 @@ body,
 }
 
 body {
-  font-family: 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background-color: var(--bg);
   color: var(--text);
   font-size: calc(14px * var(--reader-font-scale));
@@ -114,37 +156,43 @@ body {
   overflow: hidden;
 }
 
+h1, h2, h3, h4, .font-heading {
+  font-family: 'Space Grotesk', 'DM Sans', system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
 .font-mono-tech {
-  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }
 
-/* Brutalist minimal surface utilities */
-.panel-border {
-  border-color: var(--border);
-}
-
+/* Sharp geometric editorial brutalism controls */
 .brutal-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  border: 2px solid var(--border);
+  border-radius: 0px;
   background: var(--surface);
   color: var(--text);
-  font-weight: 500;
+  font-family: 'DM Sans', sans-serif;
+  font-weight: 600;
   cursor: pointer;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 90ms ease;
 }
 
 .brutal-btn:hover:not(:disabled) {
   background: var(--surface-hover);
-  border-color: var(--border-strong);
+  border-color: var(--text);
+}
+
+.brutal-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
 }
 
 .brutal-btn:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: not-allowed;
 }
 
@@ -152,22 +200,37 @@ body {
   background: var(--accent);
   color: var(--accent-ink);
   border-color: var(--accent);
-  font-weight: 600;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .brutal-btn-accent:hover:not(:disabled) {
   background: var(--accent-hover);
-  border-color: var(--accent-hover);
+  border-color: var(--text);
 }
 
 .brutal-btn-danger {
-  background: var(--danger-muted);
-  color: var(--danger);
-  border-color: rgba(248, 113, 113, 0.45);
+  background: var(--bg);
+  color: var(--accent);
+  border-color: var(--accent);
+  font-weight: 700;
 }
 
 .brutal-btn-danger:hover:not(:disabled) {
-  background: rgba(248, 113, 113, 0.25);
+  background: var(--accent);
+  color: #FFFFFF;
+}
+
+/* Subtle diagonal industrial stripe rule used sparingly for editorial blocks */
+.stripe-rule {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    #FF3D0A,
+    #FF3D0A 6px,
+    transparent 6px,
+    transparent 12px
+  );
 }
 
 /* Accessible visible keyboard focus */
@@ -176,13 +239,13 @@ body {
   outline-offset: 2px;
 }
 
-/* Range slider styled for precision speed/volume control */
+/* Sharp rectangular range slider */
 input[type='range'].tech-slider {
   -webkit-appearance: none;
   appearance: none;
   background: var(--border);
-  height: 4px;
-  border-radius: 2px;
+  height: 6px;
+  border-radius: 0px;
   cursor: pointer;
 }
 
@@ -190,40 +253,40 @@ input[type='range'].tech-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: 14px;
-  height: 14px;
-  border-radius: 2px;
+  height: 18px;
+  border-radius: 0px;
   background: var(--accent);
-  border: 2px solid var(--bg);
+  border: 2px solid #FFFFFF;
 }
 
 input[type='range'].tech-slider::-moz-range-thumb {
   width: 14px;
-  height: 14px;
-  border-radius: 2px;
+  height: 18px;
+  border-radius: 0px;
   background: var(--accent);
-  border: 2px solid var(--bg);
+  border: 2px solid #FFFFFF;
 }
 
-/* Thin clean scrollbars */
+/* High-contrast angular scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: var(--bg);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
-  border-radius: 2px;
+  background: var(--border);
+  border-radius: 0px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--text-muted);
+  background: var(--accent);
 }
 
-/* Screen reader only utility */
+/* Screen reader only */
 .sr-only {
   position: absolute;
   width: 1px;
@@ -248,13 +311,13 @@ input[type='range'].tech-slider::-moz-range-thumb {
   }
 }
 
-/* Subtle listening pulse only when mic is actively listening */
+/* Restrained Energy Red ring when microphone is actively listening */
 @keyframes mic-pulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(163, 230, 53, 0.5);
+    box-shadow: 0 0 0 0 rgba(255, 61, 10, 0.55);
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(163, 230, 53, 0);
+    box-shadow: 0 0 0 6px rgba(255, 61, 10, 0);
   }
 }
 
@@ -262,7 +325,6 @@ input[type='range'].tech-slider::-moz-range-thumb {
   animation: mic-pulse 1.6s ease-in-out infinite;
 }
 
-/* Skip safe area insets on Android tablets / mobile PWAs */
 .safe-bottom {
   padding-bottom: max(0px, env(safe-area-inset-bottom));
 }

@@ -22,8 +22,8 @@ export default defineConfig({
         short_name: 'EyeGiveUp',
         description:
           'Offline-first, free, voice-controlled PDF reader for textbooks, notes, and research papers.',
-        theme_color: '#0c0e0b',
-        background_color: '#0c0e0b',
+        theme_color: '#150B1B',
+        background_color: '#150B1B',
         display: 'standalone',
         orientation: 'any',
         start_url: '/',

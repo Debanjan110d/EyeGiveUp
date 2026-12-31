@@ -73,9 +73,9 @@ export function DistractionFreeView() {
                   settings.highlightWord && w.index === playback.activeWordIndex
                     ? {
                         background: 'var(--accent)',
-                        color: 'var(--accent-ink)',
-                        borderRadius: 3,
-                        padding: '0 4px',
+                        color: '#FFFFFF',
+                        borderRadius: 0,
+                        padding: '0 6px',
                       }
                     : undefined
                 }
@@ -139,6 +139,7 @@ export function DistractionFreeView() {
           <button
             type="button"
             className="brutal-btn brutal-btn-accent h-20 w-20 p-0"
+            style={{ boxShadow: '6px 6px 0px #FFFFFF' }}
             aria-label={isPlaying ? 'Pause' : 'Play'}
             onClick={() => void togglePlayPause()}
           >

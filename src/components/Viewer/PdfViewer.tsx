@@ -332,14 +332,14 @@ export function PdfViewer() {
                 className="relative border"
                 style={{
                   borderColor: 'var(--border-strong)',
-                  background: '#ffffff',
-                  boxShadow: '0 8px 28px rgba(0,0,0,0.35)',
+                  background: '#FFFFFF',
+                  boxShadow: '8px 8px 0px #0B050F',
                 }}
               >
                 <canvas ref={canvasRef} className="block" />
                 {rendering && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-black/20">
-                    <Loader2 size={24} className="animate-spin text-lime-400" />
+                  <div className="absolute inset-0 flex items-center justify-center bg-[#150B1B]/30">
+                    <Loader2 size={28} className="animate-spin text-[#FF3D0A]" />
                   </div>
                 )}
 
@@ -366,7 +366,7 @@ export function PdfViewer() {
                               void startFromBlock(block.id, 0);
                             }
                           }}
-                          className="group absolute cursor-pointer transition-colors hover:outline hover:outline-1 hover:outline-lime-400/70"
+                          className="group absolute cursor-pointer transition-colors hover:outline hover:outline-2 hover:outline-[#FF3D0A]"
                           style={{
                             left: `${block.box.x * 100}%`,
                             top: `${block.box.y * 100}%`,
@@ -378,9 +378,9 @@ export function PdfViewer() {
                                 : 'transparent',
                             outline:
                               isActiveBlock && settings.highlightParagraph
-                                ? '2px solid var(--accent-border)'
+                                ? '2px solid #FF3D0A'
                                 : undefined,
-                            borderRadius: 2,
+                            borderRadius: 0,
                           }}
                         >
                           <span
@@ -576,8 +576,8 @@ function SentenceWords({
                 ? {
                     background: 'var(--highlight-word)',
                     color: 'var(--highlight-word-ink)',
-                    borderRadius: 2,
-                    padding: '0 2px',
+                    borderRadius: 0,
+                    padding: '0 3px',
                   }
                 : undefined
             }

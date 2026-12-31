@@ -20,18 +20,7 @@ import { BookmarksView, HistoryView } from './components/Study/StudyPanels';
 import { SettingsView } from './components/Settings/SettingsView';
 import { TransportBar } from './components/Layout/TransportBar';
 
-function EyeGiveUpLogo() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 512 512" fill="none" aria-hidden="true">
-      <rect width="512" height="512" rx="88" fill="#0c0e0b" stroke="#a3e635" strokeWidth="26" />
-      <rect x="170" y="220" width="28" height="72" rx="14" fill="#a3e635" />
-      <rect x="220" y="168" width="28" height="176" rx="14" fill="#a3e635" />
-      <rect x="270" y="198" width="28" height="116" rx="14" fill="#a3e635" />
-      <rect x="320" y="232" width="28" height="48" rx="14" fill="#a3e635" />
-      <line x1="120" y1="392" x2="392" y2="120" stroke="#e8ede4" strokeWidth="28" strokeLinecap="round" />
-    </svg>
-  );
-}
+import { EyeGiveUpLogo, EyeGiveUpMark } from './components/Common/BrandLogo';
 
 export function App() {
   const init = useAppStore((s) => s.init);
@@ -190,8 +179,8 @@ export function App() {
     return (
       <div className="flex h-full items-center justify-center" style={{ background: 'var(--bg)', color: 'var(--text)' }}>
         <div className="flex items-center gap-3 text-sm font-medium">
-          <EyeGiveUpLogo />
-          <span className="font-mono-tech tracking-wider uppercase">Initializing EyeGiveUp…</span>
+          <EyeGiveUpMark size={32} />
+          <span className="font-mono-tech tracking-widest uppercase">Initializing EyeGiveUp…</span>
         </div>
       </div>
     );
@@ -218,28 +207,25 @@ export function App() {
   return (
     <ErrorBoundary>
       <div className="flex h-full w-full flex-col overflow-hidden" style={{ background: 'var(--bg)', color: 'var(--text)' }}>
-        {/* Top bar */}
+        {/* Top bar — Steel Blue structural header with Energy Red bottom accent rule */}
         <header
-          className="safe-top flex h-13 shrink-0 items-center justify-between gap-3 border-b px-3 md:px-4"
+          className="safe-top flex h-14 shrink-0 items-center justify-between gap-3 border-b-2 px-3 md:px-4"
           style={{ background: 'var(--bg-subtle)', borderColor: 'var(--border)' }}
         >
-          <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
-              className="brutal-btn h-8 w-8 p-0"
+              className="brutal-btn h-9 w-9 p-0"
               aria-label="Toggle navigation sidebar"
               onClick={() => setSidebarOpen(!sidebarOpen)}
             >
               {sidebarOpen ? <X size={16} className="md:hidden" /> : <Menu size={16} />}
               <Menu size={16} className="hidden md:block" />
             </button>
-            <div className="flex items-center gap-2">
-              <EyeGiveUpLogo />
-              <span className="text-sm font-semibold tracking-tight">EyeGiveUp</span>
-            </div>
-            <span className="hidden text-xs lg:inline" style={{ color: 'var(--border-strong)' }}>|</span>
-            <span className="hidden truncate text-xs lg:inline" style={{ color: 'var(--text-secondary)' }}>
-              {activeDocument ? activeDocument.title : 'Offline Voice-Controlled PDF Reader'}
+            <EyeGiveUpLogo size={30} />
+            <span className="hidden text-xs lg:inline" style={{ color: 'var(--border)' }}>/</span>
+            <span className="font-mono-tech hidden truncate text-xs lg:inline" style={{ color: 'var(--text-muted)' }}>
+              {activeDocument ? activeDocument.title : 'OFFLINE VOICE PDF READER'}
             </span>
           </div>
 
@@ -326,10 +312,11 @@ export function App() {
                         }}
                         className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm font-medium transition-colors"
                         style={{
-                          background: active ? 'var(--accent-muted)' : 'transparent',
-                          color: active ? 'var(--accent)' : 'var(--text-secondary)',
-                          borderLeft: active ? '2px solid var(--accent)' : '2px solid transparent',
-                          borderRadius: '0 4px 4px 0',
+                          background: active ? 'var(--accent)' : 'transparent',
+                          color: active ? '#FFFFFF' : 'var(--text-secondary)',
+                          borderLeft: active ? '4px solid #FFFFFF' : '4px solid transparent',
+                          borderRadius: 0,
+                          fontWeight: active ? 700 : 500,
                         }}
                       >
                         <Icon size={16} />

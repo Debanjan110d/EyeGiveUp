@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-ssr/
+coverage/
+
+# Local model caches (users download models locally)
+public/models/*.onnx
+public/models/*.bin
+public/models/*.wasm
+public/models/*.tar.gz
+
+# Native Android generated artifacts
+android/app/build/
+android/.gradle/
+android/local.properties
+
+# Logs & temp
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+*.local
+
+# Environment files
+.env
+.env.*
+!.env.example

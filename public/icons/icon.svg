@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="96" fill="#0c0e0b"/>
+  <rect x="24" y="24" width="464" height="464" rx="76" stroke="#2c3328" stroke-width="8"/>
+  <!-- Stylized resting eye / audio waveform emblem in purposeful lime -->
+  <path d="M96 248C144 176 200 144 256 144C312 144 368 176 416 248" stroke="#e8ede4" stroke-width="26" stroke-linecap="round"/>
+  <path d="M128 248C168 300 212 324 256 324C300 324 344 300 384 248" stroke="#5b6654" stroke-width="18" stroke-linecap="round" stroke-dasharray="16 18"/>
+  <!-- Audio bars inside -->
+  <rect x="176" y="232" width="22" height="52" rx="11" fill="#a3e635"/>
+  <rect x="218" y="196" width="22" height="124" rx="11" fill="#a3e635"/>
+  <rect x="260" y="216" width="22" height="84" rx="11" fill="#a3e635"/>
+  <rect x="302" y="238" width="22" height="40" rx="11" fill="#a3e635"/>
+  <!-- Slash signifying eyes-free reading -->
+  <line x1="136" y1="364" x2="376" y2="124" stroke="#a3e635" stroke-width="22" stroke-linecap="round"/>
+</svg>

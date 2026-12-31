@@ -21,19 +21,28 @@ import { BookmarksView, HistoryView } from './components/Study/StudyPanels';
 import { SettingsView } from './components/Settings/SettingsView';
 import { TransportBar } from './components/Layout/TransportBar';
 import { AuthModal } from './components/Auth/AuthModal';
+import { EmailVerifiedPage } from './components/Auth/EmailVerifiedPage';
 import { AdminPanel } from './components/Admin/AdminPanel';
 
 import { EyeGiveUpLogo, EyeGiveUpMark } from './components/Common/BrandLogo';
 
 export function App() {
-  // Separate standalone Admin Panel route — intentionally NOT linked anywhere in main UI.
-  const isAdminRoute =
-    typeof window !== 'undefined' && /^\/admin\/?$/i.test(window.location.pathname);
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
 
-  if (isAdminRoute) {
+  // Separate standalone Admin Panel route — intentionally NOT linked anywhere in main UI.
+  if (/^\/admin\/?$/i.test(pathname)) {
     return (
       <ErrorBoundary>
         <AdminPanel />
+      </ErrorBoundary>
+    );
+  }
+
+  // Dedicated email-verification landing page redirected from Supabase confirmation emails.
+  if (/^\/auth\/verified\/?$/i.test(pathname)) {
+    return (
+      <ErrorBoundary>
+        <EmailVerifiedPage />
       </ErrorBoundary>
     );
   }

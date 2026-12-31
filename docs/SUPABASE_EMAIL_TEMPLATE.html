@@ -1,0 +1,58 @@
+<!--
+  EYEGIVEUP — Branded Supabase "Confirm Signup" Email Template
+  Paste into: Supabase Dashboard → Authentication → Email Templates → Confirm signup
+-->
+<!doctype html>
+<html lang="en">
+  <body style="margin:0;padding:0;background:#150B1B;font-family:'DM Sans',Arial,sans-serif;color:#FFFFFF;">
+    <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="background:#150B1B;padding:40px 16px;">
+      <tr>
+        <td align="center">
+          <table width="100%" cellpadding="0" cellspacing="0" role="presentation" style="max-width:520px;background:#1B2B4B;border:2px solid #A8ADB7;">
+            <!-- Energy Red top bar -->
+            <tr>
+              <td style="background:#FF3D0A;height:6px;font-size:0;line-height:0;">&nbsp;</td>
+            </tr>
+            <!-- Wordmark -->
+            <tr>
+              <td style="padding:28px 32px 16px 32px;border-bottom:2px solid #3B4963;">
+                <span style="font-family:'Space Grotesk',Arial,sans-serif;font-size:20px;font-weight:700;letter-spacing:-0.03em;color:#FFFFFF;text-transform:uppercase;">
+                  EYE<span style="color:#FF3D0A;">GIVE</span>UP
+                </span>
+                <div style="font-family:monospace;font-size:10px;letter-spacing:0.14em;color:#A8ADB7;margin-top:4px;text-transform:uppercase;">
+                  OFFLINE VOICE-CONTROLLED PDF READER
+                </div>
+              </td>
+            </tr>
+            <!-- Body -->
+            <tr>
+              <td style="padding:32px;">
+                <h1 style="margin:0 0 12px 0;font-family:'Space Grotesk',Arial,sans-serif;font-size:24px;font-weight:700;color:#FFFFFF;text-transform:uppercase;">
+                  Confirm your email
+                </h1>
+                <p style="margin:0 0 24px 0;font-size:14px;line-height:1.6;color:#E4E7EC;">
+                  Thanks for creating your free EyeGiveUp account. Click the button below to verify your email address and unlock unlimited offline voice-controlled PDF reading.
+                </p>
+                <a
+                  href="{{ .ConfirmationURL }}"
+                  style="display:inline-block;background:#FF3D0A;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:13px;letter-spacing:0.06em;text-transform:uppercase;padding:14px 28px;border:2px solid #FF3D0A;"
+                >
+                  Confirm Email Address
+                </a>
+                <p style="margin:24px 0 0 0;font-size:12px;line-height:1.5;color:#A8ADB7;">
+                  Your PDFs always stay local on your device. If you didn&apos;t request this account, you can safely ignore this email.
+                </p>
+              </td>
+            </tr>
+            <!-- Footer -->
+            <tr>
+              <td style="padding:16px 32px;background:#150B1B;border-top:2px solid #3B4963;font-family:monospace;font-size:11px;color:#A8ADB7;">
+                EYEGIVEUP &bull; <a href="https://eyegiveup.vercel.app" style="color:#FF3D0A;text-decoration:none;">eyegiveup.vercel.app</a>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

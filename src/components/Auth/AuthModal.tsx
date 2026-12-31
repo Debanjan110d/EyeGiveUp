@@ -57,9 +57,16 @@ export function AuthModal() {
     setLoading(true);
     try {
       if (mode === 'signup') {
+        const redirectBase =
+          typeof window !== 'undefined' && window.location.hostname === 'localhost'
+            ? window.location.origin
+            : 'https://eyegiveup.vercel.app';
         const { data, error: err } = await sb.auth.signUp({
           email: email.trim(),
           password,
+          options: {
+            emailRedirectTo: `${redirectBase}/auth/verified`,
+          },
         });
         if (err) throw err;
         if (data.session && data.user) {

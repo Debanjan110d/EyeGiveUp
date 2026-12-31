@@ -8,6 +8,7 @@ export interface VoiceInfo {
   quality: 'standard' | 'neural';
   localOnly: boolean;
   gender?: 'female' | 'male' | 'neutral';
+  grade?: string;
   description?: string;
 }
 
@@ -41,30 +42,39 @@ export interface TtsEngine {
   setLiveVolume?(volume: number): void;
 }
 
+/**
+ * Curated Kokoro-82M voices ordered by official upstream quality grades (kokoro-js v1.2).
+ * Excluded low-grade voices like am_adam (F+) by default to keep narration comfortable.
+ */
 export const KOKORO_VOICES: VoiceInfo[] = [
-  { id: 'af_heart', name: 'Heart (US Female)', language: 'en-US', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'female', description: 'Warm, clear narration — best for long study sessions.' },
-  { id: 'af_bella', name: 'Bella (US Female)', language: 'en-US', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'female', description: 'Natural, expressive American voice.' },
-  { id: 'af_nicole', name: 'Nicole (US Female)', language: 'en-US', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'female', description: 'Calm, even pacing for dense technical prose.' },
-  { id: 'am_adam', name: 'Adam (US Male)', language: 'en-US', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'male', description: 'Balanced, crisp American male narrator.' },
-  { id: 'am_michael', name: 'Michael (US Male)', language: 'en-US', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'male', description: 'Deep, steady academic lecture tone.' },
-  { id: 'bf_emma', name: 'Emma (UK Female)', language: 'en-GB', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'female', description: 'Clear British English narration.' },
-  { id: 'bm_george', name: 'George (UK Male)', language: 'en-GB', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'male', description: 'Articulate British English male voice.' },
+  { id: 'af_heart', name: 'Heart (US Female)', language: 'en-US', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'female', grade: 'A', description: 'Top-rated warm, clear narration for long study sessions.' },
+  { id: 'af_bella', name: 'Bella (US Female)', language: 'en-US', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'female', grade: 'A-', description: 'Natural, expressive American narrator.' },
+  { id: 'af_nicole', name: 'Nicole (US Female)', language: 'en-US', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'female', grade: 'B-', description: 'Calm, even pacing for dense textbooks.' },
+  { id: 'bf_emma', name: 'Emma (UK Female)', language: 'en-GB', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'female', grade: 'B-', description: 'Clear British English academic narration.' },
+  { id: 'am_michael', name: 'Michael (US Male)', language: 'en-US', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'male', grade: 'C+', description: 'Steady, deep lecture tone.' },
+  { id: 'am_fenrir', name: 'Fenrir (US Male)', language: 'en-US', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'male', grade: 'C+', description: 'Energetic, crisp male narrator.' },
+  { id: 'am_puck', name: 'Puck (US Male)', language: 'en-US', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'male', grade: 'C+', description: 'Light, clear conversational tone.' },
+  { id: 'af_sarah', name: 'Sarah (US Female)', language: 'en-US', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'female', grade: 'C+', description: 'Neutral, clean reading voice.' },
+  { id: 'af_kore', name: 'Kore (US Female)', language: 'en-US', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'female', grade: 'C+', description: 'Balanced American female narration.' },
+  { id: 'bm_george', name: 'George (UK Male)', language: 'en-GB', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'male', grade: 'C', description: 'Articulate British English male voice.' },
+  { id: 'bf_isabella', name: 'Isabella (UK Female)', language: 'en-GB', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'female', grade: 'C', description: 'Smooth British female reading voice.' },
+  { id: 'bm_fable', name: 'Fable (UK Male)', language: 'en-GB', engine: 'kokoro', quality: 'neural', localOnly: true, gender: 'male', grade: 'C', description: 'Storytelling British male narrator.' },
 ];
 
 export const DEFAULT_MODEL_PACKS: ModelPackRecord[] = [
   {
     id: 'kokoro-82m-q8',
-    name: 'Kokoro-82M Neural TTS (English, q8)',
+    name: 'Kokoro-82M Neural TTS (English, WASM q8)',
     engine: 'kokoro',
     type: 'tts',
     language: 'en',
-    quality: 'High (Neural)',
+    quality: 'High (Fixed WASM q8)',
     sizeBytes: 86 * 1024 * 1024,
     status: 'not_downloaded',
-    modelVersion: '1.0-ONNX-q8',
+    modelVersion: '1.0-ONNX-q8-wasm',
     license: 'Apache-2.0',
     description:
-      'Natural 82M-parameter neural speech synthesizer running locally via WebGPU or WebAssembly. Cached offline after one download.',
+      'Runs on stable WASM q8 by default to eliminate the Windows WebGPU humming/distortion bug. Cached offline after one download.',
   },
   {
     id: 'whisper-tiny-en',
@@ -120,7 +130,7 @@ export const DEFAULT_MODEL_PACKS: ModelPackRecord[] = [
     modelVersion: 'sherpa-onnx VITS (pending verification)',
     license: 'MIT / CC-BY (to verify)',
     description:
-      'Architecture slot prepared for Capacitor/WASM Hindi VITS model pack. Not marked ready until tested end-to-end.',
+      'Architecture slot prepared for Capacitor/WASM Hindi VITS model pack. Note: Hindi Natural voices are already available free inside Microsoft Edge Natural Voices mode.',
   },
   {
     id: 'sherpa-bn-roadmap',
@@ -134,6 +144,6 @@ export const DEFAULT_MODEL_PACKS: ModelPackRecord[] = [
     modelVersion: 'sherpa-onnx VITS (pending verification)',
     license: 'MIT / CC-BY (to verify)',
     description:
-      'Architecture slot prepared for Capacitor/WASM Bengali VITS model pack. Not marked ready until tested end-to-end.',
+      'Architecture slot prepared for Capacitor/WASM Bengali VITS model pack. Note: Bengali Natural voices are already available free inside Microsoft Edge Natural Voices mode.',
   },
 ];

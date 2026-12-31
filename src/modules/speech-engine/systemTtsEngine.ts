@@ -1,9 +1,11 @@
 import type { SpeakCallbacks, SpeakOptions, TtsEngine, VoiceInfo } from './types';
 
 /**
- * Zero-download local OS TTS engine built on `window.speechSynthesis`.
- * Strictly prefers `localService === true` voices so offline use is honest and predictable.
- * Emits genuine `word-boundary` events on OS voices that support them (Windows OneCore / Edge).
+ * Zero-download TTS engine built on `window.speechSynthesis`.
+ * - `listVoices(false)` strictly prefers `localService === true` offline OS voices.
+ * - `listNaturalVoices()` surfaces ALL free high-quality "Natural" / Neural voices built into
+ *   Microsoft Edge & Chrome (including Indian English Neerja/Prabhat, Hindi Swara/Madhur,
+ *   Bengali Tanishaa/Bashkar, US Aria/Andrew/Emma/Jenny) with honest local/online badges!
  */
 export class SystemTtsEngine implements TtsEngine {
   readonly id = 'system' as const;
@@ -23,19 +25,48 @@ export class SystemTtsEngine implements TtsEngine {
       name: v.name,
       language: v.lang || 'en-US',
       engine: 'system',
-      quality: 'standard',
+      quality: /natural|neural|online|premium|enhanced/i.test(v.name) ? 'neural' : 'standard',
       localOnly: v.localService !== false,
-      description: v.localService !== false ? 'Local offline OS voice' : 'Network-backed browser voice',
+      description: v.localService !== false ? 'Offline OS voice' : 'Free browser-hosted voice',
     }));
 
     const filtered = allowOnline ? mapped : mapped.filter((v) => v.localOnly);
-    // Fallback if a browser reports zero localService flags
     const finalList = filtered.length > 0 ? filtered : mapped;
     return finalList.sort((a, b) => {
+      const aNat = a.quality === 'neural' ? 0 : 1;
+      const bNat = b.quality === 'neural' ? 0 : 1;
+      if (aNat !== bNat) return aNat - bNat;
       const aEn = a.language.toLowerCase().startsWith('en') ? 0 : 1;
       const bEn = b.language.toLowerCase().startsWith('en') ? 0 : 1;
       if (aEn !== bEn) return aEn - bEn;
       if (a.localOnly !== b.localOnly) return a.localOnly ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+  }
+
+  /** Surfaces free Edge/Chrome Natural & Neural voices first (including en-IN, hi-IN, bn-IN/BD). */
+  listNaturalVoices(): VoiceInfo[] {
+    const all = this.listVoices(true).map((v) => ({ ...v, engine: 'natural' as const }));
+    const naturalOnly = all.filter(
+      (v) =>
+        /natural|neural|google|aria|jenny|andrew|ava|brian|sonia|neerja|prabhat|swara|madhur|tanishaa|bashkar/i.test(
+          v.name,
+        ),
+    );
+    const source = naturalOnly.length > 0 ? naturalOnly : all;
+    return source.sort((a, b) => {
+      const priorityLang = (lang: string) => {
+        const l = lang.toLowerCase();
+        if (l === 'en-in') return 0;
+        if (l === 'en-us' || l === 'en-gb') return 1;
+        if (l.startsWith('en')) return 2;
+        if (l.startsWith('hi') || l.startsWith('bn')) return 3;
+        return 4;
+      };
+      const pa = priorityLang(a.language);
+      const pb = priorityLang(b.language);
+      if (pa !== pb) return pa - pb;
+      if (a.quality !== b.quality) return a.quality === 'neural' ? -1 : 1;
       return a.name.localeCompare(b.name);
     });
   }
@@ -49,6 +80,7 @@ export class SystemTtsEngine implements TtsEngine {
       if (exact) return exact;
     }
     return (
+      voices.find((v) => /natural/i.test(v.name) && v.lang.toLowerCase().startsWith('en')) ??
       voices.find((v) => v.localService && v.lang.toLowerCase().startsWith('en')) ??
       voices.find((v) => v.localService) ??
       voices[0]
@@ -74,7 +106,6 @@ export class SystemTtsEngine implements TtsEngine {
         return;
       }
 
-      // Cancel any stray utterance cleanly before starting
       window.speechSynthesis.cancel();
 
       const utterance = new SpeechSynthesisUtterance(text);
@@ -118,7 +149,6 @@ export class SystemTtsEngine implements TtsEngine {
       utterance.onstart = () => {
         startTime = performance.now();
         callbacks.onStart?.();
-        // Workaround for Chromium's ~15s speechSynthesis stall bug on long sentences
         this.keepAliveTimer = setInterval(() => {
           if (window.speechSynthesis.speaking && !window.speechSynthesis.paused) {
             window.speechSynthesis.pause();

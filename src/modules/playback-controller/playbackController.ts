@@ -96,6 +96,7 @@ export class PlaybackController {
 
   constructor(settings: AppSettings, callbacks: PlaybackCallbacks) {
     this.settings = { ...settings };
+    this.kokoroEngine.setBackend(settings.kokoroBackend ?? 'wasm-q8');
     this.callbacks = callbacks;
     this.wireMediaSession();
   }
@@ -118,6 +119,9 @@ export class PlaybackController {
     }
     if (typeof partial.volume === 'number') {
       this.kokoroEngine.setLiveVolume?.(partial.volume);
+    }
+    if (partial.kokoroBackend) {
+      this.kokoroEngine.setBackend(partial.kokoroBackend);
     }
 
     // Rebuild reading units immediately if structuring/reading rules changed
@@ -337,7 +341,11 @@ export class PlaybackController {
         const unit = this.units[this.unitIndex];
         const engine = this.getEngine();
         const voiceId =
-          engine.id === 'kokoro' ? this.settings.kokoroVoiceId : this.settings.ttsVoiceId;
+          engine.id === 'kokoro'
+            ? this.settings.kokoroVoiceId
+            : this.settings.ttsEngine === 'natural'
+              ? this.settings.naturalVoiceId
+              : this.settings.ttsVoiceId;
         const cacheKey = `${this.documentRecord.id}:${unit.pageIndex}:${unit.unitIndex}:${voiceId}`;
 
         // Pre-fetch next 2 chunks in background for Kokoro neural TTS

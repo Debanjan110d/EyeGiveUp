@@ -32,6 +32,7 @@ export function SettingsView() {
   const modelPacks = useAppStore((s) => s.modelPacks);
   const modelDownloads = useAppStore((s) => s.modelDownloads);
   const systemVoices = useAppStore((s) => s.systemVoices);
+  const naturalVoices = useAppStore((s) => s.naturalVoices);
   const kokoroVoices = useAppStore((s) => s.kokoroVoices);
   const commandLog = useAppStore((s) => s.commandLog);
 
@@ -143,43 +144,59 @@ export function SettingsView() {
         {tab === 'voices' && (
           <div className="space-y-6">
             <section className="space-y-3 border p-4" style={{ background: 'var(--surface)', borderColor: 'var(--border)', borderRadius: 4 }}>
-              <h2 className="text-sm font-semibold">Active Speech Synthesis Engine</h2>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <h2 className="font-heading text-base font-bold uppercase">Active Free Speech Engine</h2>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                 <button
                   type="button"
-                  onClick={() => void updateSetting('ttsEngine', 'system')}
-                  className="border p-3.5 text-left transition-colors"
+                  onClick={() => void updateSetting('ttsEngine', 'kokoro')}
+                  className="border-2 p-3.5 text-left transition-colors"
                   style={{
-                    borderColor: settings.ttsEngine === 'system' ? 'var(--accent)' : 'var(--border)',
-                    background: settings.ttsEngine === 'system' ? 'var(--accent-muted)' : 'var(--bg-subtle)',
-                    borderRadius: 4,
+                    borderColor: settings.ttsEngine === 'kokoro' ? 'var(--accent)' : 'var(--border)',
+                    background: settings.ttsEngine === 'kokoro' ? 'var(--accent-muted)' : 'var(--bg)',
                   }}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold">Local System Voices</span>
-                    <span className="font-mono-tech text-[10px] uppercase" style={{ color: 'var(--accent)' }}>0 MB</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold">Kokoro-82M Neural</span>
+                    <span className="font-mono-tech text-[10px] font-bold uppercase" style={{ color: 'var(--accent)' }}>Offline</span>
                   </div>
                   <p className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    Uses built-in Windows/Android offline voices instantly with zero download. Often supports exact word-boundary highlighting.
+                    Fixed WASM q8 backend (no WebGPU humming bug). 12 top-graded Apache 2.0 neural voices cached offline (~86 MB).
                   </p>
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => void updateSetting('ttsEngine', 'kokoro')}
-                  className="border p-3.5 text-left transition-colors"
+                  onClick={() => void updateSetting('ttsEngine', 'natural')}
+                  className="border-2 p-3.5 text-left transition-colors"
                   style={{
-                    borderColor: settings.ttsEngine === 'kokoro' ? 'var(--accent)' : 'var(--border)',
-                    background: settings.ttsEngine === 'kokoro' ? 'var(--accent-muted)' : 'var(--bg-subtle)',
-                    borderRadius: 4,
+                    borderColor: settings.ttsEngine === 'natural' ? 'var(--accent)' : 'var(--border)',
+                    background: settings.ttsEngine === 'natural' ? 'var(--accent-muted)' : 'var(--bg)',
                   }}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold">Kokoro-82M Neural</span>
-                    <span className="font-mono-tech text-[10px] uppercase" style={{ color: 'var(--accent)' }}>~86 MB</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold">Edge / Natural Voices</span>
+                    <span className="font-mono-tech text-[10px] font-bold uppercase" style={{ color: 'var(--accent)' }}>0 MB</span>
                   </div>
                   <p className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    Open-weight neural TTS (Apache 2.0) running locally via WebGPU/WASM. More natural for long study sessions.
+                    Free studio-grade Natural voices built into Edge &amp; Chrome (incl. Indian English, Hindi &amp; Bengali) with exact word sync.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void updateSetting('ttsEngine', 'system')}
+                  className="border-2 p-3.5 text-left transition-colors"
+                  style={{
+                    borderColor: settings.ttsEngine === 'system' ? 'var(--accent)' : 'var(--border)',
+                    background: settings.ttsEngine === 'system' ? 'var(--accent-muted)' : 'var(--bg)',
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold">Local OS Voices</span>
+                    <span className="font-mono-tech text-[10px] font-bold uppercase" style={{ color: 'var(--accent)' }}>Offline</span>
+                  </div>
+                  <p className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    Instant built-in Windows/Android offline voices with zero download and native word-boundary highlighting.
                   </p>
                 </button>
               </div>
@@ -188,7 +205,7 @@ export function SettingsView() {
                 <div className="space-y-2 pt-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label htmlFor="sys-voice-select" className="text-xs font-medium">
-                      System Voice ({systemVoices.length} available)
+                      Local System Voice ({systemVoices.length} available)
                     </label>
                     <label className="flex cursor-pointer items-center gap-1.5 text-xs" style={{ color: 'var(--text-muted)' }}>
                       <input
@@ -204,13 +221,13 @@ export function SettingsView() {
                       id="sys-voice-select"
                       value={settings.ttsVoiceId}
                       onChange={(e) => void updateSetting('ttsVoiceId', e.target.value)}
-                      className="h-10 flex-1 border px-3 text-xs"
-                      style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)', borderRadius: 4 }}
+                      className="h-10 flex-1 border-2 px-3 text-xs"
+                      style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }}
                     >
                       <option value="">Default Local English Voice</option>
                       {systemVoices.map((v) => (
                         <option key={v.id} value={v.id}>
-                          {v.name} ({v.language}) {v.localOnly ? '[Offline]' : '[Online]'}
+                          {v.name} ({v.language}) {v.localOnly ? '[Offline]' : '[Online Free]'}
                         </option>
                       ))}
                     </select>
@@ -223,32 +240,82 @@ export function SettingsView() {
                     </button>
                   </div>
                 </div>
-              ) : (
+              ) : settings.ttsEngine === 'natural' ? (
                 <div className="space-y-2 pt-2">
-                  <label htmlFor="kokoro-voice-select" className="text-xs font-medium">
-                    Kokoro-82M Neural Voice
-                  </label>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label htmlFor="natural-voice-select" className="text-xs font-medium">
+                      Browser Natural / Neural Voices ({naturalVoices.length} detected)
+                    </label>
+                    <span className="font-mono-tech text-[10px] uppercase" style={{ color: 'var(--text-muted)' }}>
+                      Tip: Open in Microsoft Edge for 50+ free Natural voices
+                    </span>
+                  </div>
                   <div className="flex gap-2">
                     <select
-                      id="kokoro-voice-select"
-                      value={settings.kokoroVoiceId}
-                      onChange={(e) => void updateSetting('kokoroVoiceId', e.target.value)}
-                      className="h-10 flex-1 border px-3 text-xs"
-                      style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)', borderRadius: 4 }}
+                      id="natural-voice-select"
+                      value={settings.naturalVoiceId}
+                      onChange={(e) => void updateSetting('naturalVoiceId', e.target.value)}
+                      className="h-10 flex-1 border-2 px-3 text-xs"
+                      style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }}
                     >
-                      {kokoroVoices.map((v) => (
+                      <option value="">Best Available Natural Voice</option>
+                      {naturalVoices.map((v) => (
                         <option key={v.id} value={v.id}>
-                          {v.name} — {v.description}
+                          {v.name} ({v.language}) {v.localOnly ? '[Offline]' : '[Online Free]'}
                         </option>
                       ))}
                     </select>
                     <button
                       type="button"
-                      className="brutal-btn h-10 px-3 text-xs"
-                      onClick={() => void previewVoice(settings.kokoroVoiceId, 'kokoro')}
+                      className="brutal-btn brutal-btn-accent h-10 px-3 text-xs"
+                      onClick={() => void previewVoice(settings.naturalVoiceId, 'natural')}
                     >
                       <Play size={13} /> Preview
                     </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3 pt-2">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="block space-y-1 text-xs">
+                      <span className="font-medium">Kokoro Runtime Backend</span>
+                      <select
+                        value={settings.kokoroBackend ?? 'wasm-q8'}
+                        onChange={(e) =>
+                          void updateSetting('kokoroBackend', e.target.value as 'wasm-q8' | 'webgpu-fp32')
+                        }
+                        className="h-10 w-full border-2 px-3 text-xs"
+                        style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                      >
+                        <option value="wasm-q8">WASM q8 (Recommended — Clean Audio, Fixes Humming)</option>
+                        <option value="webgpu-fp32">WebGPU fp32 (Experimental — May Hum on Some GPUs)</option>
+                      </select>
+                    </label>
+                    <label className="block space-y-1 text-xs">
+                      <span className="font-medium">Kokoro-82M Voice (Ranked by Quality Grade)</span>
+                      <div className="flex gap-2">
+                        <select
+                          id="kokoro-voice-select"
+                          value={settings.kokoroVoiceId}
+                          onChange={(e) => void updateSetting('kokoroVoiceId', e.target.value)}
+                          className="h-10 flex-1 border-2 px-3 text-xs"
+                          style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }}
+                        >
+                          {kokoroVoices.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              [{v.grade ?? 'B'}] {v.name} — {v.description}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="brutal-btn brutal-btn-accent h-10 px-3 text-xs"
+                          onClick={() => void previewVoice(settings.kokoroVoiceId, 'kokoro')}
+                        >
+                          <Play size={13} /> Preview
+                        </button>
+                      </div>
+                    </label>
                   </div>
                 </div>
               )}

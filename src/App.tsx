@@ -272,7 +272,11 @@ function MainReaderApp() {
               style={{ borderColor: 'var(--border-strong)', color: 'var(--text-muted)', borderRadius: 2 }}
               title="Active speech engine"
             >
-              {settings.ttsEngine === 'kokoro' ? 'KOKORO NEURAL' : 'LOCAL VOICE'}
+              {settings.ttsEngine === 'kokoro'
+                ? 'KOKORO WASM'
+                : settings.ttsEngine === 'natural'
+                  ? 'NATURAL VOICE'
+                  : 'LOCAL VOICE'}
             </span>
 
             <input

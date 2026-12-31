@@ -1,5 +1,6 @@
 import { KOKORO_VOICES, type SpeakCallbacks, type SpeakOptions, type TtsEngine, type VoiceInfo } from './types';
 import { logDiagnostic } from '../offline-storage/logger';
+import type { KokoroBackend } from '../types';
 
 export const KOKORO_MODEL_ID = 'onnx-community/Kokoro-82M-v1.0-ONNX';
 
@@ -17,19 +18,17 @@ const MAX_PREFETCH_ENTRIES = 4;
 
 /**
  * Offline neural TTS engine powered by Kokoro-82M ONNX running in a dedicated Web Worker.
- * Features:
- * - Bounded chunk prefetch cache (releases oldest audio buffers automatically)
- * - Real-time playback-rate adjustment via HTMLAudioElement (`preservesPitch = true`)
- * - Honest `char-proportion` word progress updates synchronized to actual audio `currentTime`
- * - Instant cancellation via AbortController
+ * Defaults to WASM q8 to eliminate the well-known Windows WebGPU shader humming bug.
  */
 export class KokoroTtsEngine implements TtsEngine {
   readonly id = 'kokoro' as const;
-  readonly name = 'Kokoro-82M Neural (Offline ONNX)';
+  readonly name = 'Kokoro-82M Neural (Offline WASM q8)';
 
   private worker: Worker | null = null;
   private isLoaded = false;
   private loadingPromise: Promise<void> | null = null;
+  private backend: KokoroBackend = 'wasm-q8';
+  private loadedBackend: KokoroBackend | null = null;
   private activeDevice = 'wasm';
   private pending = new Map<string, PendingGeneration>();
   private prefetchCache = new Map<string, ArrayBuffer>();
@@ -42,8 +41,15 @@ export class KokoroTtsEngine implements TtsEngine {
     return typeof Worker !== 'undefined' && typeof WebAssembly !== 'undefined';
   }
 
-  getLoadedState(): { loaded: boolean; device: string } {
-    return { loaded: this.isLoaded, device: this.activeDevice };
+  setBackend(backend: KokoroBackend): void {
+    if (this.backend === backend) return;
+    this.backend = backend;
+    // Clear cached audio & reload worker on next speak/load
+    this.unload();
+  }
+
+  getLoadedState(): { loaded: boolean; device: string; backend: KokoroBackend } {
+    return { loaded: this.isLoaded, device: this.activeDevice, backend: this.backend };
   }
 
   listVoices(): VoiceInfo[] {
@@ -59,7 +65,7 @@ export class KokoroTtsEngine implements TtsEngine {
     worker.onmessage = (event: MessageEvent) => {
       const msg = event.data as
         | { type: 'load_progress'; ratio: number; status: string }
-        | { type: 'loaded'; modelId: string; device: string }
+        | { type: 'loaded'; modelId: string; device: string; dtype?: string }
         | { type: 'audio'; requestId: string; wavBuffer: ArrayBuffer }
         | { type: 'error'; requestId?: string; message: string };
 
@@ -68,7 +74,11 @@ export class KokoroTtsEngine implements TtsEngine {
       } else if (msg.type === 'loaded') {
         this.isLoaded = true;
         this.activeDevice = msg.device;
-        this.progressListener?.({ ratio: 1, status: `Ready (${msg.device.toUpperCase()})` });
+        this.loadedBackend = this.backend;
+        this.progressListener?.({
+          ratio: 1,
+          status: `Ready (${msg.device.toUpperCase()} ${msg.dtype ?? ''})`.trim(),
+        });
       } else if (msg.type === 'audio') {
         const req = this.pending.get(msg.requestId);
         if (req) {
@@ -100,27 +110,30 @@ export class KokoroTtsEngine implements TtsEngine {
   }
 
   async ensureLoaded(onProgress?: (p: KokoroLoadProgress) => void): Promise<void> {
-    if (this.isLoaded) return;
+    if (this.isLoaded && this.loadedBackend === this.backend) return;
     if (onProgress) this.progressListener = onProgress;
-    if (this.loadingPromise) return this.loadingPromise;
+    if (this.loadingPromise && this.loadedBackend === null) return this.loadingPromise;
 
     const worker = this.ensureWorker();
+    const targetBackend = this.backend;
+
     this.loadingPromise = new Promise<void>((resolve, reject) => {
       const handleMsg = (event: MessageEvent) => {
-        const msg = event.data as { type: string; device?: string; message?: string };
+        const msg = event.data as { type: string; device?: string; message?: string; requestId?: string };
         if (msg.type === 'loaded') {
           worker.removeEventListener('message', handleMsg);
           this.isLoaded = true;
           this.activeDevice = msg.device || 'wasm';
+          this.loadedBackend = targetBackend;
           resolve();
-        } else if (msg.type === 'error' && !('requestId' in event.data && event.data.requestId)) {
+        } else if (msg.type === 'error' && !msg.requestId) {
           worker.removeEventListener('message', handleMsg);
           this.loadingPromise = null;
           reject(new Error(msg.message || 'Failed to load Kokoro-82M model.'));
         }
       };
       worker.addEventListener('message', handleMsg);
-      worker.postMessage({ type: 'load', modelId: KOKORO_MODEL_ID });
+      worker.postMessage({ type: 'load', modelId: KOKORO_MODEL_ID, backend: targetBackend });
     });
 
     return this.loadingPromise;
@@ -129,7 +142,6 @@ export class KokoroTtsEngine implements TtsEngine {
   private async generateWav(text: string, voiceId: string, cacheKey?: string): Promise<ArrayBuffer> {
     if (cacheKey && this.prefetchCache.has(cacheKey)) {
       const hit = this.prefetchCache.get(cacheKey)!;
-      // Refresh LRU position
       this.prefetchCache.delete(cacheKey);
       this.prefetchCache.set(cacheKey, hit);
       return hit;
@@ -146,7 +158,7 @@ export class KokoroTtsEngine implements TtsEngine {
         requestId,
         text,
         voice: voiceId || 'af_heart',
-        speed: 1.0, // Always synthesize at 1.0x so live speed slider changes never regenerate audio
+        speed: 1.0,
       });
     });
 
@@ -167,7 +179,7 @@ export class KokoroTtsEngine implements TtsEngine {
     try {
       await this.generateWav(text, voiceId, cacheKey);
     } catch {
-      // Prefetch failures are non-fatal; playback retries directly when needed
+      // Non-fatal prefetch error
     }
   }
 
@@ -191,7 +203,6 @@ export class KokoroTtsEngine implements TtsEngine {
     audio.preload = 'auto';
     audio.playbackRate = Math.max(0.5, Math.min(3.0, rate));
     audio.volume = Math.max(0, Math.min(1, volume));
-    // Keep voice pitch natural during speed adjustments
     const audioWithPitch = audio as HTMLAudioElement & {
       preservesPitch?: boolean;
       webkitPreservesPitch?: boolean;
@@ -309,6 +320,7 @@ export class KokoroTtsEngine implements TtsEngine {
     this.worker?.terminate();
     this.worker = null;
     this.isLoaded = false;
+    this.loadedBackend = null;
     this.loadingPromise = null;
   }
 }

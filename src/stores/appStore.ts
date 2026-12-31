@@ -94,6 +94,7 @@ interface AppState {
   history: ReadingSessionRecord[];
   modelPacks: ModelPackRecord[];
   systemVoices: VoiceInfo[];
+  naturalVoices: VoiceInfo[];
   kokoroVoices: VoiceInfo[];
 
   playback: PlaybackSnapshot;
@@ -161,7 +162,7 @@ interface AppState {
   setPushToTalkHeld: (held: boolean) => void;
   downloadModelPack: (packId: string) => Promise<void>;
   deleteModelPack: (packId: string) => Promise<void>;
-  previewVoice: (voiceId: string, engine: 'system' | 'kokoro') => Promise<void>;
+  previewVoice: (voiceId: string, engine: 'system' | 'natural' | 'kokoro') => Promise<void>;
   executeVoiceCommand: (cmd: ParsedCommand, rawTranscript?: string) => Promise<void>;
 
   addToast: (tone: ToastMessage['tone'], text: string) => void;
@@ -264,6 +265,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   history: [],
   modelPacks: DEFAULT_MODEL_PACKS,
   systemVoices: [],
+  naturalVoices: [],
   kokoroVoices: KOKORO_VOICES,
 
   playback: INITIAL_PLAYBACK,
@@ -385,7 +387,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     const refreshVoices = () => {
       const voices = playbackCtrl?.systemEngine.listVoices(get().settings.allowOnlineVoices) ?? [];
-      set({ systemVoices: voices });
+      const natural = playbackCtrl?.systemEngine.listNaturalVoices() ?? [];
+      set({ systemVoices: voices, naturalVoices: natural });
     };
     refreshVoices();
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -539,7 +542,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   refreshVoices: () => {
     const voices = playbackCtrl?.systemEngine.listVoices(get().settings.allowOnlineVoices) ?? [];
-    set({ systemVoices: voices });
+    const natural = playbackCtrl?.systemEngine.listNaturalVoices() ?? [];
+    set({ systemVoices: voices, naturalVoices: natural });
   },
 
   refreshLibrary: async () => {
@@ -951,12 +955,18 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   previewVoice: async (voiceId, engine) => {
-    const sample = 'Welcome to EyeGiveUp. This is how your study documents will sound offline.';
+    const sample = 'Welcome to EyeGiveUp. This is how your study documents will sound when reading aloud.';
     const abort = new AbortController();
     try {
       if (engine === 'kokoro' && playbackCtrl) {
+        playbackCtrl.kokoroEngine.setBackend(get().settings.kokoroBackend ?? 'wasm-q8');
         await playbackCtrl.kokoroEngine.ensureLoaded((p) => {
-          set({ modelDownload: p.ratio >= 1 ? null : { packId: 'kokoro-82m-q8', ratio: p.ratio, status: p.status } });
+          set((s) => {
+            const next = { ...s.modelDownloads };
+            if (p.ratio >= 1) delete next['kokoro-82m-q8'];
+            else next['kokoro-82m-q8'] = { ratio: p.ratio, status: p.status };
+            return { modelDownloads: next };
+          });
         });
         await playbackCtrl.kokoroEngine.speak(
           { text: sample, voiceId, rate: get().settings.speechRate, volume: get().settings.volume, signal: abort.signal },

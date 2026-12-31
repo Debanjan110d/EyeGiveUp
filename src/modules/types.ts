@@ -172,7 +172,8 @@ export interface DiagnosticLogRecord {
   details?: string;
 }
 
-export type TtsEngineId = 'system' | 'kokoro';
+export type TtsEngineId = 'system' | 'natural' | 'kokoro';
+export type KokoroBackend = 'wasm-q8' | 'webgpu-fp32';
 export type AsrEngineId = 'whisper' | 'browser';
 export type ListeningMode = 'manual' | 'continuous' | 'push-to-talk';
 export type HighlightColor = 'red' | 'steel' | 'slate' | 'white';
@@ -185,7 +186,9 @@ export interface AppSettings {
   fontScale: number;
   ttsEngine: TtsEngineId;
   ttsVoiceId: string;
+  naturalVoiceId: string;
   kokoroVoiceId: string;
+  kokoroBackend: KokoroBackend;
   speechRate: number;
   volume: number;
   paragraphPauseMs: number;
@@ -218,7 +221,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   fontScale: 1,
   ttsEngine: 'system',
   ttsVoiceId: '',
+  naturalVoiceId: '',
   kokoroVoiceId: 'af_heart',
+  kokoroBackend: 'wasm-q8',
   speechRate: 1.0,
   volume: 1.0,
   paragraphPauseMs: 350,

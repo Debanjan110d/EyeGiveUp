@@ -38,10 +38,16 @@ import { LocalOnlySyncAdapter } from '../modules/synchronization/syncAdapter';
 import {
   fetchMyProfile,
   getSupabaseClient,
+  isAuthConfigured,
   syncDocumentProgressToCloud,
   type ProfileRow,
   type User,
 } from '../modules/auth/supabaseClient';
+import {
+  incrementGuestTrialUse,
+  loadGuestTrialState,
+  MAX_GUEST_USES,
+} from '../modules/auth/guestLimit';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
   DEFAULT_SETTINGS,
@@ -104,6 +110,9 @@ interface AppState {
   authUser: User | null;
   authProfile: ProfileRow | null;
   authModalOpen: boolean;
+  authGateRequired: boolean;
+  guestUsesUsed: number;
+  guestUsesMax: number;
 
   // Actions
   init: () => Promise<void>;
@@ -270,6 +279,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   authUser: null,
   authProfile: null,
   authModalOpen: false,
+  authGateRequired: false,
+  guestUsesUsed: 0,
+  guestUsesMax: MAX_GUEST_USES,
 
   init: async () => {
     if (get().initialized) return;
@@ -277,12 +289,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     const settings = await loadAllSettings();
     applyThemeToDom(settings);
 
-    const [storageStatus, documents, bookmarks, history, modelPacks] = await Promise.all([
+    const [storageStatus, documents, bookmarks, history, modelPacks, trialState] = await Promise.all([
       requestPersistentStorage(),
       db.documents.orderBy('lastOpenedAt').reverse().toArray(),
       listBookmarks(),
       listReadingHistory(50),
       seedDefaultModelPacks(),
+      loadGuestTrialState(),
     ]);
 
     playbackCtrl = new PlaybackController(settings, {
@@ -378,28 +391,37 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     // Restore optional Supabase session silently (never blocks offline launch)
     const sb = getSupabaseClient();
+    let initialUser: User | null = null;
     if (sb) {
-      void sb.auth
-        .getSession()
-        .then(async ({ data }) => {
-          const u = data.session?.user ?? null;
-          if (u) {
-            const p = await fetchMyProfile(u.id);
-            set({ authUser: u, authProfile: p });
-          }
-        })
-        .catch(() => {
-          // Offline / unreachable — continue locally
-        });
+      try {
+        const { data } = await sb.auth.getSession();
+        initialUser = data.session?.user ?? null;
+        if (initialUser) {
+          const p = await fetchMyProfile(initialUser.id);
+          set({ authUser: initialUser, authProfile: p, authGateRequired: false });
+        }
+      } catch {
+        // Offline / unreachable — continue locally
+      }
       sb.auth.onAuthStateChange((_event, session) => {
         const u = session?.user ?? null;
         if (!u) {
-          set({ authUser: null, authProfile: null });
+          const exhausted = get().guestUsesUsed >= get().guestUsesMax;
+          set({
+            authUser: null,
+            authProfile: null,
+            authGateRequired: isAuthConfigured && exhausted,
+            authModalOpen: isAuthConfigured && exhausted,
+          });
         } else {
-          void fetchMyProfile(u.id).then((p) => set({ authUser: u, authProfile: p }));
+          void fetchMyProfile(u.id).then((p) =>
+            set({ authUser: u, authProfile: p, authGateRequired: false, authModalOpen: false }),
+          );
         }
       });
     }
+
+    const lockNow = isAuthConfigured && !initialUser && trialState.exhausted;
 
     set({
       initialized: true,
@@ -409,6 +431,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       bookmarks,
       history,
       modelPacks,
+      guestUsesUsed: trialState.used,
+      guestUsesMax: trialState.max,
+      authGateRequired: lockNow,
+      authModalOpen: lockNow,
       distractionFree: settings.distractionFreeDefault,
       activeView: documents.length > 0 ? 'reader' : 'library',
     });
@@ -420,8 +446,24 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setActiveView: (activeView) => set({ activeView }),
-  setAuthModalOpen: (authModalOpen) => set({ authModalOpen }),
-  setAuthState: (authUser, authProfile) => set({ authUser, authProfile }),
+  setAuthModalOpen: (authModalOpen) => {
+    // Do not allow dismissing modal when guest trial limit is exhausted and user is signed out.
+    if (!authModalOpen && get().authGateRequired && !get().authUser) return;
+    set({ authModalOpen });
+  },
+  setAuthState: (authUser, authProfile) => {
+    if (authUser) {
+      set({ authUser, authProfile, authGateRequired: false });
+    } else {
+      const exhausted = get().guestUsesUsed >= get().guestUsesMax;
+      set({
+        authUser: null,
+        authProfile: null,
+        authGateRequired: isAuthConfigured && exhausted,
+        authModalOpen: isAuthConfigured && exhausted,
+      });
+    }
+  },
   syncProgressToCloud: async () => {
     const user = get().authUser;
     const docs = get().documents;
@@ -494,6 +536,23 @@ export const useAppStore = create<AppState>((set, get) => ({
   importFiles: async (fileList) => {
     const files = Array.from(fileList);
     if (files.length === 0) return;
+
+    // Enforce free 2-use guest trial before importing a PDF when signed out
+    if (isAuthConfigured && !get().authUser) {
+      const cur = await loadGuestTrialState();
+      if (cur.exhausted) {
+        set({ guestUsesUsed: cur.used, authGateRequired: true, authModalOpen: true });
+        get().addToast('warning', 'Free guest tries used (2/2). Create a free account or sign in to continue.');
+        return;
+      }
+      const next = await incrementGuestTrialUse();
+      set({ guestUsesUsed: next.used });
+      if (next.remaining === 1) {
+        get().addToast('info', 'Guest trial: 1 free use remaining. Sign up free anytime for unlimited reading.');
+      } else if (next.remaining === 0) {
+        get().addToast('warning', 'Using your final free guest try (2/2). Sign in or sign up free to keep reading afterward.');
+      }
+    }
 
     let lastOpenedId: string | null = null;
     for (const file of files) {
@@ -665,6 +724,20 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   play: async () => {
+    // Enforce free 2-use guest trial on playback start when signed out
+    if (isAuthConfigured && !get().authUser) {
+      const cur = await loadGuestTrialState();
+      if (cur.exhausted) {
+        set({ guestUsesUsed: cur.used, authGateRequired: true, authModalOpen: true });
+        get().addToast('warning', 'Your 2 free guest tries are used. Sign in or create a free account to continue.');
+        return;
+      }
+      const next = await incrementGuestTrialUse();
+      set({ guestUsesUsed: next.used });
+      if (next.remaining === 0) {
+        get().addToast('warning', 'Final free guest try active (2/2). Sign in or sign up free for unlimited reading.');
+      }
+    }
     await playbackCtrl?.play();
   },
 

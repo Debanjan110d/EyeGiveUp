@@ -10,6 +10,9 @@ import { useAppStore } from '../../stores/appStore';
 
 export function AuthModal() {
   const open = useAppStore((s) => s.authModalOpen);
+  const authGateRequired = useAppStore((s) => s.authGateRequired);
+  const guestUsesUsed = useAppStore((s) => s.guestUsesUsed);
+  const guestUsesMax = useAppStore((s) => s.guestUsesMax);
   const authUser = useAppStore((s) => s.authUser);
   const authProfile = useAppStore((s) => s.authProfile);
   const setAuthModalOpen = useAppStore((s) => s.setAuthModalOpen);
@@ -26,7 +29,10 @@ export function AuthModal() {
 
   if (!open) return null;
 
+  const isLocked = authGateRequired && !authUser;
+
   const close = () => {
+    if (isLocked) return;
     setError(null);
     setInfo(null);
     setAuthModalOpen(false);
@@ -117,15 +123,27 @@ export function AuthModal() {
         <div className="mb-4 flex items-start justify-between gap-4 border-b-2 pb-3" style={{ borderColor: 'var(--border)' }}>
           <div>
             <p className="font-mono-tech text-[10px] font-semibold tracking-widest uppercase" style={{ color: 'var(--accent)' }}>
-              {authUser ? 'Account Active' : 'Optional Free Account'}
+              {authUser
+                ? 'Account Active'
+                : isLocked
+                  ? `Free Trial Ended (${guestUsesUsed}/${guestUsesMax})`
+                  : `Free Trial (${Math.max(0, guestUsesMax - guestUsesUsed)}/${guestUsesMax} Left)`}
             </p>
             <h2 id="auth-modal-title" className="font-heading text-xl font-bold uppercase">
-              {authUser ? 'Reader Profile' : mode === 'login' ? 'Sign In' : 'Create Account'}
+              {authUser
+                ? 'Reader Profile'
+                : isLocked
+                  ? 'Sign In to Continue'
+                  : mode === 'login'
+                    ? 'Sign In'
+                    : 'Create Account'}
             </h2>
           </div>
-          <button type="button" className="brutal-btn h-8 w-8 p-0" aria-label="Close modal" onClick={close}>
-            <X size={15} />
-          </button>
+          {!isLocked && (
+            <button type="button" className="brutal-btn h-8 w-8 p-0" aria-label="Close modal" onClick={close}>
+              <X size={15} />
+            </button>
+          )}
         </div>
 
         {!isAuthConfigured ? (
@@ -268,7 +286,9 @@ export function AuthModal() {
             </button>
 
             <p className="text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-              Powered by Supabase Auth (free tier). Signing in is optional — close this window to keep reading completely offline as a guest.
+              {isLocked
+                ? 'Your 2 free guest tries are complete. Create a 100% free account (powered by Supabase Auth) to unlock unlimited reading — no credit card, and your PDFs always stay local on your device.'
+                : 'Powered by Supabase Auth (100% free). Guests get 2 free tries; sign in or sign up free for unlimited reading. PDFs never leave your device.'}
             </p>
           </form>
         )}

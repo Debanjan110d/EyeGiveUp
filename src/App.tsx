@@ -55,6 +55,8 @@ function MainReaderApp() {
   const settings = useAppStore((s) => s.settings);
   const modelDownload = useAppStore((s) => s.modelDownload);
   const authUser = useAppStore((s) => s.authUser);
+  const guestUsesUsed = useAppStore((s) => s.guestUsesUsed);
+  const guestUsesMax = useAppStore((s) => s.guestUsesMax);
   const setAuthModalOpen = useAppStore((s) => s.setAuthModalOpen);
 
   const setActiveView = useAppStore((s) => s.setActiveView);
@@ -280,6 +282,19 @@ function MainReaderApp() {
                 }
               }}
             />
+            {!authUser && (
+              <span
+                className="font-mono-tech hidden border px-2 py-0.5 text-[10px] font-semibold tracking-wider uppercase sm:inline-block"
+                style={{
+                  borderColor: guestUsesUsed >= guestUsesMax ? 'var(--accent)' : 'var(--border-strong)',
+                  color: guestUsesUsed >= guestUsesMax ? 'var(--accent)' : 'var(--text-muted)',
+                }}
+                title="Free guest tries before sign-in is required"
+              >
+                TRIAL {Math.max(0, guestUsesMax - guestUsesUsed)}/{guestUsesMax}
+              </span>
+            )}
+
             <button
               type="button"
               className="brutal-btn h-8 px-2.5 text-xs"

@@ -30,7 +30,7 @@ export function SettingsView() {
   const online = useAppStore((s) => s.online);
   const storageStatus = useAppStore((s) => s.storageStatus);
   const modelPacks = useAppStore((s) => s.modelPacks);
-  const modelDownload = useAppStore((s) => s.modelDownload);
+  const modelDownloads = useAppStore((s) => s.modelDownloads);
   const systemVoices = useAppStore((s) => s.systemVoices);
   const kokoroVoices = useAppStore((s) => s.kokoroVoices);
   const commandLog = useAppStore((s) => s.commandLog);
@@ -259,7 +259,9 @@ export function SettingsView() {
               <h2 className="text-sm font-semibold">Downloadable Offline Model Packs</h2>
               <div className="space-y-2.5">
                 {modelPacks.map((pack) => {
-                  const isDownloading = modelDownload?.packId === pack.id || pack.status === 'downloading';
+                  const packProgress = modelDownloads[pack.id];
+                  const isDownloading = Boolean(packProgress) || pack.status === 'downloading';
+                  const pct = packProgress ? Math.max(2, Math.round(packProgress.ratio * 100)) : 2;
                   return (
                     <div
                       key={pack.id}
@@ -319,16 +321,16 @@ export function SettingsView() {
                         </div>
                       </div>
 
-                      {isDownloading && modelDownload?.packId === pack.id && (
+                      {isDownloading && (
                         <div className="mt-3 space-y-1">
                           <div className="flex justify-between text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                            <span>{modelDownload.status}</span>
-                            <span className="font-mono-tech">{Math.round(modelDownload.ratio * 100)}%</span>
+                            <span>{packProgress?.status ?? 'Preparing download…'}</span>
+                            <span className="font-mono-tech w-10 text-right">{packProgress ? Math.round(packProgress.ratio * 100) : 0}%</span>
                           </div>
                           <div className="h-1.5 w-full overflow-hidden" style={{ background: 'var(--border)' }}>
                             <div
-                              className="h-full transition-all"
-                              style={{ width: `${Math.round(modelDownload.ratio * 100)}%`, background: 'var(--accent)' }}
+                              className="h-full transition-[width] duration-150 ease-out"
+                              style={{ width: `${pct}%`, background: 'var(--accent)' }}
                             />
                           </div>
                         </div>

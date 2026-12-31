@@ -53,7 +53,7 @@ function MainReaderApp() {
   const bookmarks = useAppStore((s) => s.bookmarks);
   const liveAnnouncement = useAppStore((s) => s.liveAnnouncement);
   const settings = useAppStore((s) => s.settings);
-  const modelDownload = useAppStore((s) => s.modelDownload);
+  const modelDownloads = useAppStore((s) => s.modelDownloads);
   const authUser = useAppStore((s) => s.authUser);
   const guestUsesUsed = useAppStore((s) => s.guestUsesUsed);
   const guestUsesMax = useAppStore((s) => s.guestUsesMax);
@@ -239,11 +239,17 @@ function MainReaderApp() {
             <button
               type="button"
               className="brutal-btn h-9 w-9 p-0"
-              aria-label="Toggle navigation sidebar"
+              aria-label={sidebarOpen ? 'Close navigation sidebar' : 'Open navigation sidebar'}
               onClick={() => setSidebarOpen(!sidebarOpen)}
             >
-              {sidebarOpen ? <X size={16} className="md:hidden" /> : <Menu size={16} />}
-              <Menu size={16} className="hidden md:block" />
+              {sidebarOpen ? (
+                <>
+                  <X size={16} className="md:hidden" />
+                  <Menu size={16} className="hidden md:block" />
+                </>
+              ) : (
+                <Menu size={16} />
+              )}
             </button>
             <EyeGiveUpLogo size={30} />
             <span className="hidden text-xs lg:inline" style={{ color: 'var(--border)' }}>/</span>
@@ -318,17 +324,30 @@ function MainReaderApp() {
           </div>
         </header>
 
-        {/* Global model download progress ribbon */}
-        {modelDownload && (
+        {/* Global model download progress ribbon (independent per-pack rows — zero flicker) */}
+        {Object.keys(modelDownloads).length > 0 && (
           <div
-            className="flex items-center gap-3 border-b px-4 py-1.5 text-xs"
+            className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b px-4 py-1.5 text-xs"
             style={{ background: 'var(--accent-muted)', borderColor: 'var(--accent-border)' }}
           >
-            <span className="font-medium truncate">{modelDownload.status}</span>
-            <div className="h-1.5 w-32 shrink-0 overflow-hidden" style={{ background: 'var(--border)' }}>
-              <div className="h-full" style={{ width: `${Math.round(modelDownload.ratio * 100)}%`, background: 'var(--accent)' }} />
-            </div>
-            <span className="font-mono-tech shrink-0">{Math.round(modelDownload.ratio * 100)}%</span>
+            {Object.entries(modelDownloads)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([packId, prog]) => (
+                <div key={packId} className="flex items-center gap-2.5">
+                  <span className="font-mono-tech text-[11px] font-medium whitespace-nowrap">
+                    {prog.status}
+                  </span>
+                  <div className="h-1.5 w-28 shrink-0 overflow-hidden" style={{ background: 'var(--border)' }}>
+                    <div
+                      className="h-full transition-[width] duration-150 ease-out"
+                      style={{ width: `${Math.max(2, Math.round(prog.ratio * 100))}%`, background: 'var(--accent)' }}
+                    />
+                  </div>
+                  <span className="font-mono-tech w-9 text-right shrink-0">
+                    {Math.round(prog.ratio * 100)}%
+                  </span>
+                </div>
+              ))}
           </div>
         )}
 

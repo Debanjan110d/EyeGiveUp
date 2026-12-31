@@ -101,6 +101,7 @@ interface AppState {
   micStatusDetail: string;
   audioLevel: number;
   modelDownload: { packId: string; ratio: number; status: string } | null;
+  modelDownloads: Record<string, { ratio: number; status: string }>;
   ocrProgress: { pageIndex: number; ratio: number; status: string } | null;
   commandLog: CommandLogEntry[];
   toasts: ToastMessage[];
@@ -270,6 +271,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   micStatusDetail: '',
   audioLevel: 0,
   modelDownload: null,
+  modelDownloads: {},
   ocrProgress: null,
   commandLog: [],
   toasts: [],
@@ -318,7 +320,15 @@ export const useAppStore = create<AppState>((set, get) => ({
         voiceCtrl?.notifyTtsSpeaking(speaking, text);
       },
       onKokoroProgress: (p) => {
-        set({ modelDownload: p.ratio >= 1 ? null : { packId: 'kokoro-82m-q8', ratio: p.ratio, status: p.status } });
+        set((s) => {
+          const next = { ...s.modelDownloads };
+          if (p.ratio >= 1) delete next['kokoro-82m-q8'];
+          else next['kokoro-82m-q8'] = { ratio: p.ratio, status: p.status };
+          return {
+            modelDownloads: next,
+            modelDownload: p.ratio >= 1 ? null : { packId: 'kokoro-82m-q8', ratio: p.ratio, status: p.status },
+          };
+        });
       },
     });
 
@@ -336,7 +346,15 @@ export const useAppStore = create<AppState>((set, get) => ({
           set({ micStatus, micStatusDetail: detail ?? '' }),
         onDownloadProgress: (ratio, status) => {
           const packId = get().settings.whisperModelId.includes('base') ? 'whisper-base-en' : 'whisper-tiny-en';
-          set({ modelDownload: ratio >= 1 ? null : { packId, ratio, status } });
+          set((s) => {
+            const next = { ...s.modelDownloads };
+            if (ratio >= 1) delete next[packId];
+            else next[packId] = { ratio, status };
+            return {
+              modelDownloads: next,
+              modelDownload: ratio >= 1 ? null : { packId, ratio, status },
+            };
+          });
         },
         onAudioLevel: (audioLevel) => set({ audioLevel }),
         onBargeInDetected: () => {
@@ -824,21 +842,46 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   downloadModelPack: async (packId) => {
+    const setPackProgress = (ratio: number, status: string) => {
+      set((s) => {
+        const prev = s.modelDownloads[packId];
+        // Skip redundant sub-percent re-renders to keep progress bars silky smooth
+        if (prev && prev.status === status && Math.abs(prev.ratio - ratio) < 0.005) {
+          return s;
+        }
+        return {
+          modelDownloads: { ...s.modelDownloads, [packId]: { ratio, status } },
+        };
+      });
+    };
+
+    const clearPackProgress = () => {
+      set((s) => {
+        if (!(packId in s.modelDownloads)) return s;
+        const next = { ...s.modelDownloads };
+        delete next[packId];
+        return { modelDownloads: next, modelDownload: null };
+      });
+    };
+
     if (packId === 'kokoro-82m-q8' && playbackCtrl) {
       await db.modelPacks.update(packId, { status: 'downloading', errorMessage: undefined });
+      setPackProgress(0.01, 'Starting Kokoro-82M download…');
       set({ modelPacks: await seedDefaultModelPacks() });
       try {
         await playbackCtrl.kokoroEngine.ensureLoaded((p) => {
-          set({ modelDownload: { packId, ratio: p.ratio, status: p.status } });
+          setPackProgress(p.ratio, p.status);
         });
         await db.modelPacks.update(packId, { status: 'installed', installedAt: Date.now() });
-        set({ modelDownload: null, modelPacks: await seedDefaultModelPacks() });
+        clearPackProgress();
+        set({ modelPacks: await seedDefaultModelPacks() });
         get().addToast('success', 'Kokoro-82M neural voice pack downloaded and cached for offline use.');
         await get().refreshStorageStatus();
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Download failed.';
         await db.modelPacks.update(packId, { status: 'error', errorMessage: msg });
-        set({ modelDownload: null, modelPacks: await seedDefaultModelPacks() });
+        clearPackProgress();
+        set({ modelPacks: await seedDefaultModelPacks() });
         get().addToast('error', msg);
       }
       return;
@@ -847,18 +890,21 @@ export const useAppStore = create<AppState>((set, get) => ({
     if ((packId === 'whisper-tiny-en' || packId === 'whisper-base-en') && voiceCtrl) {
       const modelId = packId === 'whisper-base-en' ? 'onnx-community/whisper-base.en' : 'onnx-community/whisper-tiny.en';
       await db.modelPacks.update(packId, { status: 'downloading', errorMessage: undefined });
+      setPackProgress(0.01, 'Starting Whisper download…');
       set({ modelPacks: await seedDefaultModelPacks() });
       try {
         await voiceCtrl.preloadWhisperModel(modelId);
         await db.modelPacks.update(packId, { status: 'installed', installedAt: Date.now() });
         await get().updateSetting('whisperModelId', modelId);
-        set({ modelDownload: null, modelPacks: await seedDefaultModelPacks() });
+        clearPackProgress();
+        set({ modelPacks: await seedDefaultModelPacks() });
         get().addToast('success', `Whisper model (${packId}) downloaded for offline voice commands.`);
         await get().refreshStorageStatus();
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Download failed.';
         await db.modelPacks.update(packId, { status: 'error', errorMessage: msg });
-        set({ modelDownload: null, modelPacks: await seedDefaultModelPacks() });
+        clearPackProgress();
+        set({ modelPacks: await seedDefaultModelPacks() });
         get().addToast('error', msg);
       }
     }

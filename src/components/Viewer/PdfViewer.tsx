@@ -502,44 +502,99 @@ export function PdfViewer() {
                       </span>
                     </div>
 
-                    <div
-                      className={
-                        block.type === 'heading'
-                          ? 'text-lg font-semibold leading-snug'
-                          : block.type === 'code'
-                            ? 'font-mono-tech whitespace-pre-wrap text-xs leading-relaxed'
-                            : 'text-[15px] leading-relaxed'
-                      }
-                    >
-                      {block.sentences.map((sent) => {
-                        const isSentActive =
-                          isBlockActive && sent.index === currentSentenceIdx && settings.highlightEnabled;
-                        return (
-                          <span
-                            key={sent.index}
-                            className="mr-1 px-0.5"
-                            style={{
-                              background:
-                                isSentActive && settings.highlightSentence
-                                  ? 'var(--highlight-sentence)'
-                                  : 'transparent',
-                              borderRadius: 2,
-                            }}
-                          >
-                            {isSentActive && settings.highlightWord ? (
-                              <SentenceWords
-                                block={block}
-                                sentenceIndex={sent.index}
-                                activeWordIndex={playback.activeWordIndex}
-                                highlightWord
-                              />
-                            ) : (
-                              sent.text
-                            )}
-                          </span>
-                        );
-                      })}
-                    </div>
+                    {block.type === 'table' && block.tableData ? (
+                      <div className="overflow-x-auto border-2" style={{ borderColor: 'var(--border)' }}>
+                        <table className="w-full border-collapse text-left text-xs">
+                          <thead style={{ background: '#1B2B4B', color: '#FFFFFF' }}>
+                            <tr>
+                              {block.tableData.headers.map((h, hIdx) => (
+                                <th
+                                  key={hIdx}
+                                  className="font-heading border-b-2 border-r px-3 py-2 text-xs font-bold uppercase last:border-r-0"
+                                  style={{ borderColor: 'var(--border)' }}
+                                >
+                                  {h}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {block.tableData.rows.map((row, rIdx) => {
+                              // When tableReadMode is structured, sentence index 0 is the intro line, so Row 1 is index 1.
+                              const targetSentenceIdx = settings.tableReadMode === 'structured' ? rIdx + 1 : rIdx;
+                              const isRowActive =
+                                isBlockActive &&
+                                settings.highlightEnabled &&
+                                currentSentenceIdx === targetSentenceIdx;
+                              return (
+                                <tr
+                                  key={rIdx}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void startFromBlock(block.id, targetSentenceIdx);
+                                  }}
+                                  className="cursor-pointer border-t transition-colors hover:bg-[#FF3D0A]/15"
+                                  style={{
+                                    borderColor: 'var(--border)',
+                                    background: isRowActive ? 'rgba(255, 61, 10, 0.25)' : 'var(--bg)',
+                                    outline: isRowActive ? '2px solid #FF3D0A' : undefined,
+                                  }}
+                                >
+                                  {row.map((cell, cIdx) => (
+                                    <td
+                                      key={cIdx}
+                                      className="border-r px-3 py-2 align-top text-xs leading-relaxed last:border-r-0"
+                                      style={{ borderColor: 'var(--border)' }}
+                                    >
+                                      {cell}
+                                    </td>
+                                  ))}
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <div
+                        className={
+                          block.type === 'heading'
+                            ? 'text-lg font-semibold leading-snug'
+                            : block.type === 'code'
+                              ? 'font-mono-tech whitespace-pre-wrap text-xs leading-relaxed'
+                              : 'text-[15px] leading-relaxed'
+                        }
+                      >
+                        {block.sentences.map((sent) => {
+                          const isSentActive =
+                            isBlockActive && sent.index === currentSentenceIdx && settings.highlightEnabled;
+                          return (
+                            <span
+                              key={sent.index}
+                              className="mr-1 px-0.5"
+                              style={{
+                                background:
+                                  isSentActive && settings.highlightSentence
+                                    ? 'var(--highlight-sentence)'
+                                    : 'transparent',
+                                borderRadius: 0,
+                              }}
+                            >
+                              {isSentActive && settings.highlightWord ? (
+                                <SentenceWords
+                                  block={block}
+                                  sentenceIndex={sent.index}
+                                  activeWordIndex={playback.activeWordIndex}
+                                  highlightWord
+                                />
+                              ) : (
+                                sent.text
+                              )}
+                            </span>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 );
               })

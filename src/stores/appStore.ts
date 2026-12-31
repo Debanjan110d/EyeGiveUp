@@ -35,6 +35,13 @@ import { findPositionBySelection, loadSavedPosition } from '../modules/position-
 import { DEFAULT_MODEL_PACKS, KOKORO_VOICES, type VoiceInfo } from '../modules/speech-engine/types';
 import { clampSpeed } from '../modules/accessibility/helpers';
 import { LocalOnlySyncAdapter } from '../modules/synchronization/syncAdapter';
+import {
+  fetchMyProfile,
+  getSupabaseClient,
+  syncDocumentProgressToCloud,
+  type ProfileRow,
+  type User,
+} from '../modules/auth/supabaseClient';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import {
   DEFAULT_SETTINGS,
@@ -94,9 +101,16 @@ interface AppState {
   liveAnnouncement: string;
   selectedText: string;
 
+  authUser: User | null;
+  authProfile: ProfileRow | null;
+  authModalOpen: boolean;
+
   // Actions
   init: () => Promise<void>;
   setActiveView: (view: ActiveView) => void;
+  setAuthModalOpen: (open: boolean) => void;
+  setAuthState: (user: User | null, profile: ProfileRow | null) => void;
+  syncProgressToCloud: () => Promise<void>;
   setDistractionFree: (enabled: boolean) => void;
   setSidebarOpen: (open: boolean) => void;
   updateSetting: <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => Promise<void>;
@@ -253,6 +267,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   liveAnnouncement: '',
   selectedText: '',
 
+  authUser: null,
+  authProfile: null,
+  authModalOpen: false,
+
   init: async () => {
     if (get().initialized) return;
 
@@ -358,6 +376,31 @@ export const useAppStore = create<AppState>((set, get) => ({
       });
     }
 
+    // Restore optional Supabase session silently (never blocks offline launch)
+    const sb = getSupabaseClient();
+    if (sb) {
+      void sb.auth
+        .getSession()
+        .then(async ({ data }) => {
+          const u = data.session?.user ?? null;
+          if (u) {
+            const p = await fetchMyProfile(u.id);
+            set({ authUser: u, authProfile: p });
+          }
+        })
+        .catch(() => {
+          // Offline / unreachable — continue locally
+        });
+      sb.auth.onAuthStateChange((_event, session) => {
+        const u = session?.user ?? null;
+        if (!u) {
+          set({ authUser: null, authProfile: null });
+        } else {
+          void fetchMyProfile(u.id).then((p) => set({ authUser: u, authProfile: p }));
+        }
+      });
+    }
+
     set({
       initialized: true,
       settings,
@@ -377,6 +420,36 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setActiveView: (activeView) => set({ activeView }),
+  setAuthModalOpen: (authModalOpen) => set({ authModalOpen }),
+  setAuthState: (authUser, authProfile) => set({ authUser, authProfile }),
+  syncProgressToCloud: async () => {
+    const user = get().authUser;
+    const docs = get().documents;
+    if (!user) {
+      get().addToast('warning', 'Sign in first to sync reading progress metadata.');
+      return;
+    }
+    if (docs.length === 0) {
+      get().addToast('info', 'No local documents to sync yet.');
+      return;
+    }
+    let synced = 0;
+    for (const d of docs) {
+      const res = await syncDocumentProgressToCloud(user.id, {
+        documentFingerprint: d.fingerprint,
+        title: d.title,
+        pageIndex: d.lastPageIndex,
+        pageCount: d.pageCount,
+        progressRatio: d.progressRatio,
+      });
+      if (res.ok) synced++;
+    }
+    if (synced > 0) {
+      get().addToast('success', `Synced progress metadata for ${synced} document(s). PDFs remain local.`);
+    } else {
+      get().addToast('error', 'Could not sync progress right now. Check your internet connection.');
+    }
+  },
   setDistractionFree: (distractionFree) => set({ distractionFree }),
   setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
 

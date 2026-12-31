@@ -83,20 +83,17 @@ const ABBREVIATIONS = new Set([
   'cf',
 ]);
 
-/** Groups positioned PDF text items into logical horizontal lines. */
+/** Groups positioned PDF text items into logical horizontal line segments, splitting wide column gutters. */
 export function groupItemsIntoLines(items: RawTextItem[], pageWidth: number): RawLine[] {
   const valid = items.filter((it) => it.str && it.str.length > 0 && it.str !== '\u0000');
   if (valid.length === 0) return [];
 
-  // Sort roughly top-to-bottom, then left-to-right
   const sorted = [...valid].sort((a, b) => {
     const yDiff = a.y - b.y;
     if (Math.abs(yDiff) > Math.max(2, Math.min(a.height, b.height) * 0.45)) return yDiff;
     return a.x - b.x;
   });
 
-  // First group items sharing the same baseline band, then split wide horizontal gaps
-  // inside the same baseline if they look like distinct columns (gutter > 4.5% of page width).
   const baselineGroups: RawTextItem[][] = [];
   for (const item of sorted) {
     const lastGroup = baselineGroups[baselineGroups.length - 1];
@@ -113,7 +110,8 @@ export function groupItemsIntoLines(items: RawTextItem[], pageWidth: number): Ra
     }
   }
 
-  const gutterThreshold = Math.max(28, pageWidth * 0.048);
+  // Split across wide horizontal cell/column gutters (> 4% of page width or > 20pt)
+  const gutterThreshold = Math.max(20, pageWidth * 0.038);
   const lines: RawLine[] = [];
 
   for (const group of baselineGroups) {
@@ -124,7 +122,6 @@ export function groupItemsIntoLines(items: RawTextItem[], pageWidth: number): Ra
       const prev = group[i - 1];
       const curr = group[i];
       const gap = curr.x - (prev.x + prev.width);
-      // Split across wide horizontal column gutters when both sides hold real text
       if (gap > gutterThreshold) {
         segments.push([curr]);
       } else {
@@ -187,12 +184,36 @@ function joinSegmentItems(seg: RawTextItem[]): string {
   return out.replace(/\s+/g, ' ');
 }
 
+/** Groups raw line segments sharing nearly identical Y baselines into visual rows. */
+function clusterLinesByY(lines: RawLine[]): RawLine[][] {
+  const sorted = [...lines].sort((a, b) => a.y - b.y || a.xStart - b.xStart);
+  const rows: RawLine[][] = [];
+  for (const line of sorted) {
+    const last = rows[rows.length - 1];
+    if (last && Math.abs(line.y - last[0].y) <= Math.max(4, Math.min(line.height, last[0].height) * 0.65)) {
+      last.push(line);
+    } else {
+      rows.push([line]);
+    }
+  }
+  for (const row of rows) row.sort((a, b) => a.xStart - b.xStart);
+  return rows;
+}
+
 /**
- * Detects whether a page uses 1-column or 2-column layout via X-center occupancy
- * and vertical gutter analysis. Returns the column count and assigns `.column`.
+ * Detects whether a page uses 1-column or 2-column prose layout.
+ * Specifically avoids misclassifying 3+ column tables as 2-column prose!
  */
 export function assignColumns(lines: RawLine[], pageWidth: number): number {
   if (lines.length < 6 || pageWidth <= 0) return 1;
+
+  // If many visual rows contain 3+ distinct horizontal segments, it is likely a table, not 2-col prose
+  const yRows = clusterLinesByY(lines);
+  const threePlusCellRows = yRows.filter((r) => r.length >= 3).length;
+  if (threePlusCellRows >= 2) {
+    for (const line of lines) line.column = 0;
+    return 1;
+  }
 
   const mid = pageWidth * 0.5;
   const leftBandEnd = pageWidth * 0.48;
@@ -200,7 +221,9 @@ export function assignColumns(lines: RawLine[], pageWidth: number): number {
 
   const leftOnly = lines.filter((l) => l.xEnd <= pageWidth * 0.51 && l.text.length >= 12);
   const rightOnly = lines.filter((l) => l.xStart >= pageWidth * 0.49 && l.text.length >= 12);
-  const spanning = lines.filter((l) => l.xStart < leftBandEnd && l.xEnd > rightBandStart && l.xEnd - l.xStart > pageWidth * 0.55);
+  const spanning = lines.filter(
+    (l) => l.xStart < leftBandEnd && l.xEnd > rightBandStart && l.xEnd - l.xStart > pageWidth * 0.55,
+  );
 
   const hasTwoColumns =
     leftOnly.length >= 3 &&
@@ -212,13 +235,11 @@ export function assignColumns(lines: RawLine[], pageWidth: number): number {
     return 1;
   }
 
+  const firstColLineY = Math.min(...leftOnly.map((l) => l.y), ...rightOnly.map((l) => l.y));
   for (const line of lines) {
     const width = line.xEnd - line.xStart;
     if (width > pageWidth * 0.58 && line.xStart < pageWidth * 0.35 && line.xEnd > pageWidth * 0.65) {
-      // Full-width title/abstract spanning above or below columns stays in column 0 / 2
-      const avgY = line.y;
-      const firstColLineY = Math.min(...leftOnly.map((l) => l.y), ...rightOnly.map((l) => l.y));
-      line.column = avgY < firstColLineY ? -1 : 3;
+      line.column = line.y < firstColLineY ? -1 : 3;
     } else if ((line.xStart + line.xEnd) / 2 < mid) {
       line.column = 0;
     } else {
@@ -245,7 +266,6 @@ export function splitIntoSentences(text: string): string[] {
     const endsSentence = /[.!?]["'”’)\]]*$/.test(token);
     if (!endsSentence) continue;
 
-    // Do not split on decimal numbers or single initials (e.g. "3.14", "J.")
     const bare = token.replace(/["'”’)\]]+$/g, '');
     const wordBeforeDot = bare.replace(/[.!?]+$/, '').toLowerCase();
     const isAbbrev = ABBREVIATIONS.has(wordBeforeDot) || /^[a-z]$/.test(wordBeforeDot);
@@ -280,45 +300,152 @@ function buildWords(sentenceText: string, sentenceOffsetInBlock: number, startWo
   return words;
 }
 
-/** Detects whether consecutive lines form a simple columnar table on a shared baseline band. */
-function tryParseTable(lines: RawLine[], pageWidth: number): TableData | null {
+/**
+ * Infers canonical column X anchors from multi-cell visual rows so wrapped continuation lines
+ * (like "stack-based." inside a Meaning cell) map cleanly back to the exact column and merge
+ * onto their parent row instead of creating broken orphan rows!
+ */
+function inferColumnAnchors(visualRows: RawLine[][], pageWidth: number): number[] {
+  const multiRows = visualRows.filter((r) => r.length >= 2);
+  if (multiRows.length === 0) return [];
+
+  // Choose the most frequent multi-cell count (mode) as canonical column count
+  const counts = new Map<number, number>();
+  for (const r of multiRows) counts.set(r.length, (counts.get(r.length) ?? 0) + 1);
+  let targetCols = 2;
+  let bestFreq = 0;
+  for (const [colCount, freq] of counts) {
+    if (freq > bestFreq || (freq === bestFreq && colCount > targetCols)) {
+      targetCols = colCount;
+      bestFreq = freq;
+    }
+  }
+  if (targetCols < 2 || targetCols > 10) return [];
+
+  // Average the left X edges of rows with exact canonical column count
+  const fullRows = multiRows.filter((r) => r.length === targetCols);
+  const anchors: number[] = Array(targetCols).fill(0);
+  if (fullRows.length > 0) {
+    for (let c = 0; c < targetCols; c++) {
+      anchors[c] = fullRows.reduce((sum, r) => sum + r[c].xStart, 0) / fullRows.length;
+    }
+    return anchors;
+  }
+
+  // Fallback: evenly spaced buckets across page width
+  const tol = Math.max(20, pageWidth * 0.04);
+  const clustered: number[] = [];
+  for (const r of multiRows) {
+    for (const seg of r) {
+      const idx = clustered.findIndex((a) => Math.abs(a - seg.xStart) <= tol);
+      if (idx === -1) clustered.push(seg.xStart);
+    }
+  }
+  return clustered.sort((a, b) => a - b);
+}
+
+function nearestColumnIndex(xStart: number, anchors: number[]): number {
+  let best = 0;
+  let bestDist = Infinity;
+  for (let i = 0; i < anchors.length; i++) {
+    const dist = Math.abs(xStart - anchors[i]);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = i;
+    }
+  }
+  return best;
+}
+
+/**
+ * Intelligent table parser supporting:
+ * - Multi-line wrapped cells inside a single row (merged by column X-anchor proximity)
+ * - Optional border-separated rows aligned to shared column anchors
+ * - Pipe/tab-delimited ASCII tables
+ */
+export function tryParseTable(lines: RawLine[], pageWidth: number): TableData | null {
   if (lines.length < 2) return null;
 
-  // Group lines by baseline Y
-  const rowMap: RawLine[][] = [];
-  const sorted = [...lines].sort((a, b) => a.y - b.y || a.xStart - b.xStart);
-  for (const line of sorted) {
-    const lastRow = rowMap[rowMap.length - 1];
-    if (lastRow && Math.abs(line.y - lastRow[0].y) <= Math.max(4, line.height * 0.6)) {
-      lastRow.push(line);
-    } else {
-      rowMap.push([line]);
-    }
-  }
+  const visualRows = clusterLinesByY(lines);
+  const multiCellRows = visualRows.filter((r) => r.length >= 2);
 
-  // Case 1: multiple cell segments per Y baseline
-  const multiCellRows = rowMap.filter((r) => r.length >= 2);
-  if (multiCellRows.length >= 2 && multiCellRows.length >= rowMap.length * 0.7) {
-    const colCount = Math.max(...multiCellRows.map((r) => r.length));
+  if (multiCellRows.length >= 2) {
+    const anchors = inferColumnAnchors(visualRows, pageWidth);
+    const colCount = anchors.length;
     if (colCount >= 2 && colCount <= 10) {
-      const normalizedRows = rowMap.map((row) => {
-        const sortedRow = row.sort((a, b) => a.xStart - b.xStart).map((c) => c.text.trim());
-        while (sortedRow.length < colCount) sortedRow.push('');
-        return sortedRow;
-      });
-      return {
-        headers: normalizedRows[0],
-        rows: normalizedRows.slice(1),
-      };
+      const anchorTolerance = Math.max(36, pageWidth * 0.085);
+      const mergedRows: string[][] = [];
+      let lastRowY = -Infinity;
+      let lastRowHeight = 12;
+
+      for (const vRow of visualRows) {
+        const rowY = vRow[0].y;
+        const rowH = Math.max(...vRow.map((s) => s.height || 12));
+        const gapFromPrev = rowY - (lastRowY + lastRowHeight);
+
+        // Assign each segment to its nearest canonical column band
+        const assignments = vRow.map((seg) => ({
+          col: nearestColumnIndex(seg.xStart, anchors),
+          dist: Math.abs(seg.xStart - anchors[nearestColumnIndex(seg.xStart, anchors)]),
+          text: seg.text.trim(),
+        }));
+
+        // Is this a continuation line wrapping inside a previous row's cell(s)?
+        // Example: "stack-based." sitting right below "Operands are implicit, commonly"
+        const looksLikeContinuation =
+          mergedRows.length > 0 &&
+          vRow.length < colCount &&
+          assignments.every((a) => a.dist <= anchorTolerance) &&
+          gapFromPrev <= Math.max(12, rowH * 1.45) &&
+          !assignments.some((a) => a.col === 0 && /^[A-Z]/.test(a.text) && vRow.length >= 2);
+
+        if (looksLikeContinuation) {
+          const prev = mergedRows[mergedRows.length - 1];
+          for (const a of assignments) {
+            if (!a.text) continue;
+            if (!prev[a.col]) {
+              prev[a.col] = a.text;
+            } else if (/[a-zA-Z]-$/.test(prev[a.col]) && /^[a-z]/.test(a.text)) {
+              prev[a.col] = prev[a.col].slice(0, -1) + a.text;
+            } else {
+              prev[a.col] = `${prev[a.col]} ${a.text}`;
+            }
+          }
+          lastRowY = rowY;
+          lastRowHeight = rowH;
+        } else {
+          const cells = Array(colCount).fill('');
+          for (const a of assignments) {
+            cells[a.col] = cells[a.col] ? `${cells[a.col]} ${a.text}` : a.text;
+          }
+          mergedRows.push(cells);
+          lastRowY = rowY;
+          lastRowHeight = rowH;
+        }
+      }
+
+      if (mergedRows.length >= 2) {
+        return {
+          headers: mergedRows[0],
+          rows: mergedRows.slice(1),
+        };
+      }
     }
   }
 
-  // Case 2: pipe/tab separated ASCII tables
+  // Fallback Case 2: pipe/tab separated ASCII tables
   const pipeRows = lines.map((l) => l.text.trim()).filter((t) => t.includes('|') || /\s{3,}/.test(t));
   if (pipeRows.length >= 2 && pipeRows.length >= lines.length * 0.8 && pageWidth > 0) {
     const parsed = pipeRows
       .filter((r) => !/^[\s|\-+:=]+$/.test(r))
-      .map((r) => (r.includes('|') ? r.split('|').map((c) => c.trim()).filter(Boolean) : r.split(/\s{3,}/).map((c) => c.trim())));
+      .map((r) =>
+        r.includes('|')
+          ? r
+              .split('|')
+              .map((c) => c.trim())
+              .filter(Boolean)
+          : r.split(/\s{3,}/).map((c) => c.trim()),
+      );
     if (parsed.length >= 2 && parsed[0].length >= 2) {
       return { headers: parsed[0], rows: parsed.slice(1) };
     }
@@ -327,34 +454,116 @@ function tryParseTable(lines: RawLine[], pageWidth: number): TableData | null {
   return null;
 }
 
-export function formatTableForSpeech(table: TableData, mode: TableReadMode): string {
+/**
+ * Formats an individual table row into intelligent natural speech (with math/RTL normalization),
+ * e.g.:
+ *   "Row 2. Format: One-address. Meaning: One explicit address; another operand is implicit, often accumulator. Example idea: ADD X means accumulator gets accumulator plus memory at X."
+ */
+export function formatTableRowForSpeech(
+  headers: string[],
+  row: string[],
+  rowNumber: number,
+  mode: TableReadMode,
+  mathToSpeech = true,
+): string {
+  const cleanCell = (raw: string) => {
+    const trimmed = raw.trim().replace(/\.$/, '');
+    if (!trimmed) return '';
+    return mathToSpeech ? convertMathToSpeech(trimmed) : trimmed;
+  };
+
   if (mode === 'normal') {
-    const headerLine = table.headers.filter(Boolean).join(', ');
-    const bodyLines = table.rows.map((r) => r.filter(Boolean).join(', ')).join('. ');
-    return `${headerLine}. ${bodyLines}.`;
+    return `${row.map(cleanCell).filter(Boolean).join(', ')}.`;
+  }
+
+  const cells: string[] = [];
+  for (let c = 0; c < Math.max(row.length, headers.length); c++) {
+    const val = cleanCell(row[c] ?? '');
+    if (!val) continue;
+    const header = cleanCell(headers[c] ?? '');
+    cells.push(header ? `${header}: ${val}` : val);
+  }
+  return cells.length > 0 ? `Row ${rowNumber}. ${cells.join('. ')}.` : '';
+}
+
+/** Formats an entire table cleanly into spoken summary string. */
+export function formatTableForSpeech(
+  table: TableData,
+  mode: TableReadMode,
+  mathToSpeech = true,
+): string {
+  const cleanHeaders = table.headers.map((h) => h.trim()).filter(Boolean);
+  if (mode === 'normal') {
+    const headerLine = cleanHeaders.join(', ');
+    const bodyLines = table.rows
+      .map((r, i) => formatTableRowForSpeech(table.headers, r, i + 1, 'normal', mathToSpeech))
+      .filter(Boolean)
+      .join(' ');
+    return `${headerLine}. ${bodyLines}`.trim();
   }
 
   const parts: string[] = [];
-  const hasHeaders = table.headers.some((h) => h.trim().length > 0);
-  if (hasHeaders) {
-    parts.push(`Table with columns: ${table.headers.filter(Boolean).join(', ')}.`);
+  if (cleanHeaders.length > 0) {
+    parts.push(`Table with ${cleanHeaders.length} columns: ${cleanHeaders.join(', ')}.`);
   }
   table.rows.forEach((row, idx) => {
-    const cells: string[] = [];
-    for (let c = 0; c < Math.max(row.length, table.headers.length); c++) {
-      const val = (row[c] ?? '').trim();
-      if (!val) continue;
-      const header = (table.headers[c] ?? '').trim();
-      cells.push(header ? `${header}: ${val}` : val);
-    }
-    if (cells.length > 0) {
-      parts.push(`Row ${idx + 1}. ${cells.join('. ')}.`);
-    }
+    const spokenRow = formatTableRowForSpeech(table.headers, row, idx + 1, 'structured', mathToSpeech);
+    if (spokenRow) parts.push(spokenRow);
   });
   return parts.join(' ');
 }
 
-function classifyBlockType(lines: RawLine[], text: string, medianFontSize: number, tableData: TableData | null): BlockType {
+/** Builds sentence-level reading units per table row so users can pause, rewind, or repeat one row at a time! */
+export function buildTableRowSentences(
+  table: TableData,
+  mode: TableReadMode,
+  mathToSpeech: boolean,
+  box: BoundingBox,
+): SentenceSpan[] {
+  const sentences: SentenceSpan[] = [];
+  let charCursor = 0;
+  let wordCursor = 0;
+
+  const pushSegment = (displayText: string, spokenText: string) => {
+    const words = buildWords(displayText, charCursor, wordCursor);
+    const startWordIndex = wordCursor;
+    wordCursor += words.length;
+    sentences.push({
+      index: sentences.length,
+      text: displayText,
+      spokenText,
+      startChar: charCursor,
+      endChar: charCursor + displayText.length,
+      startWordIndex,
+      endWordIndex: Math.max(startWordIndex, wordCursor - 1),
+      words,
+      boxes: [box],
+    });
+    charCursor += displayText.length + 1;
+  };
+
+  const cleanHeaders = table.headers.map((h) => h.trim()).filter(Boolean);
+  if (cleanHeaders.length > 0 && mode === 'structured') {
+    const intro = `Table (${cleanHeaders.length} columns): ${cleanHeaders.join(', ')}.`;
+    pushSegment(intro, mathToSpeech ? convertMathToSpeech(intro) : intro);
+  }
+
+  table.rows.forEach((row, idx) => {
+    const spoken = formatTableRowForSpeech(table.headers, row, idx + 1, mode, mathToSpeech);
+    if (!spoken) return;
+    const display = formatTableRowForSpeech(table.headers, row, idx + 1, mode, false);
+    pushSegment(display, spoken);
+  });
+
+  return sentences;
+}
+
+function classifyBlockType(
+  lines: RawLine[],
+  text: string,
+  medianFontSize: number,
+  tableData: TableData | null,
+): BlockType {
   if (tableData) return 'table';
   const avgFontSize = lines.reduce((s, l) => s + l.fontSize, 0) / lines.length;
   const allBold = lines.every((l) => l.isBold);
@@ -390,7 +599,6 @@ function joinWrappedLines(lines: RawLine[]): string {
       result = lineText;
       continue;
     }
-    // De-hyphenate line-broken English words (e.g. "algo-" + "rithm" -> "algorithm")
     if (/[a-zA-Z]-$/.test(result) && /^[a-z]/.test(lineText)) {
       result = result.slice(0, -1) + lineText;
     } else {
@@ -425,8 +633,72 @@ function median(values: number[]): number {
 }
 
 /**
+ * Coalesces consecutive raw block groups that clearly belong to the same table
+ * (e.g., dark-background header row + padded bordered rows separated by slight vertical gaps,
+ * plus single wrapped cell continuation lines).
+ */
+function coalesceTableGroups(groups: RawLine[][], pageWidth: number): RawLine[][] {
+  if (groups.length < 2) return groups;
+
+  const isMultiColGroup = (g: RawLine[]) => clusterLinesByY(g).some((r) => r.length >= 2);
+  const result: RawLine[][] = [];
+  let i = 0;
+
+  while (i < groups.length) {
+    if (!isMultiColGroup(groups[i])) {
+      result.push(groups[i]);
+      i++;
+      continue;
+    }
+
+    const combined: RawLine[] = [...groups[i]];
+    const anchorCandidates = inferColumnAnchors(clusterLinesByY(combined), pageWidth);
+    const tol = Math.max(36, pageWidth * 0.085);
+    let lastBottom = Math.max(...combined.map((l) => l.y + l.height));
+    let j = i + 1;
+
+    while (j < groups.length) {
+      const next = groups[j];
+      const nextTop = Math.min(...next.map((l) => l.y));
+      const vGap = nextTop - lastBottom;
+      const nextRows = clusterLinesByY(next);
+      const avgH = Math.max(10, median(next.map((l) => l.height)));
+
+      // Stop if vertical gap is too large (distinct section or prose below table)
+      if (vGap > Math.max(40, avgH * 3.8)) break;
+
+      const alignedToAnchors =
+        anchorCandidates.length >= 2 &&
+        next.every((seg) => anchorCandidates.some((a) => Math.abs(seg.xStart - a) <= tol));
+
+      const looksLikeTableRow = nextRows.some((r) => r.length >= 2) && alignedToAnchors;
+      // Single-line continuation cell belonging to the row directly above
+      const looksLikeWrappedCell =
+        next.length <= anchorCandidates.length &&
+        vGap <= avgH * 1.6 &&
+        alignedToAnchors &&
+        next.every((seg) => seg.xEnd - seg.xStart < pageWidth * 0.55);
+
+      if (looksLikeTableRow || looksLikeWrappedCell) {
+        combined.push(...next);
+        lastBottom = Math.max(...combined.map((l) => l.y + l.height));
+        j++;
+      } else {
+        break;
+      }
+    }
+
+    result.push(combined);
+    i = j;
+  }
+
+  return result;
+}
+
+/**
  * Structures raw PDF.js text items for a single page into ordered, classified reading blocks
- * with bounding boxes, sentences, words, math-to-speech normalization, and table support.
+ * with bounding boxes, sentences, words, math/RTL-to-speech normalization, and intelligent
+ * multi-line table detection.
  */
 export function structurePageItems(
   items: RawTextItem[],
@@ -442,7 +714,6 @@ export function structurePageItems(
   const medianFontSize = median(lines.map((l) => l.fontSize));
   const columnCount = assignColumns(lines, pageWidth);
 
-  // Order lines by column (-1 spanning header/title, 0 left, 1 right, 3 spanning footer/end) then Y
   lines.sort((a, b) => {
     if (a.column !== b.column) return a.column - b.column;
     if (Math.abs(a.y - b.y) > 3) return a.y - b.y;
@@ -463,7 +734,9 @@ export function structurePageItems(
     const maxLineGap = Math.max(prevLine.height, line.height) * 0.85;
     const fontChange = Math.abs(line.fontSize - prevLine.fontSize) > Math.max(2, medianFontSize * 0.16);
     const isNewListItem = /^([•●▪◦\-–—*]|\d{1,3}[.)])\s+/.test(line.text);
-    const prevLooksHeading = prevLine.fontSize >= medianFontSize * 1.18 || (prevLine.isBold && prevLine.text.length < 90 && !prevLine.text.endsWith('.'));
+    const prevLooksHeading =
+      prevLine.fontSize >= medianFontSize * 1.18 ||
+      (prevLine.isBold && prevLine.text.length < 90 && !prevLine.text.endsWith('.'));
     const sameYBand = Math.abs(line.y - prevLine.y) <= Math.max(4, line.height * 0.6);
 
     if (
@@ -477,14 +750,16 @@ export function structurePageItems(
     }
   }
 
-  // Merge adjacent multi-column-gap row groups into table candidates when in margin-less flow
+  // Merge multi-row bordered tables whose rows had slightly larger gaps
+  const coalescedGroups = coalesceTableGroups(rawBlockGroups, pageWidth);
+
   const blocks: StructuredBlock[] = [];
   let paragraphIndex = 0;
   let pageCharCursor = 0;
   const pageTextParts: string[] = [];
 
-  for (let i = 0; i < rawBlockGroups.length; i++) {
-    const group = rawBlockGroups[i];
+  for (let i = 0; i < coalescedGroups.length; i++) {
+    const group = coalescedGroups[i];
     const tableData = tryParseTable(group, pageWidth);
     const text = tableData
       ? [tableData.headers.join(' | '), ...tableData.rows.map((r) => r.join(' | '))].join('\n')
@@ -495,7 +770,6 @@ export function structurePageItems(
     let type = classifyBlockType(group, text, medianFontSize, tableData);
     const box = unionBox(group, pageWidth, pageHeight);
 
-    // Margin band heuristics for single-line page numbers / running headers
     if (group.length === 1 && text.length < 100) {
       const isPageNumber = /^(page\s*)?\d+(\s*(of|\/)\s*\d+)?$/i.test(text.trim());
       if (box.y < 0.065 && (isPageNumber || text.length < 75)) {
@@ -506,43 +780,42 @@ export function structurePageItems(
     }
 
     const spokenBase = tableData
-      ? formatTableForSpeech(tableData, tableReadMode)
+      ? formatTableForSpeech(tableData, tableReadMode, mathToSpeech)
       : mathToSpeech
         ? convertMathToSpeech(text)
         : text;
 
-    const rawSentences = tableData ? [spokenBase] : splitIntoSentences(text);
-    const sentences: SentenceSpan[] = [];
-    let sentenceCharCursor = 0;
-    let wordCursor = 0;
+    let sentences: SentenceSpan[];
+    if (tableData) {
+      sentences = buildTableRowSentences(tableData, tableReadMode, mathToSpeech, box);
+    } else {
+      const rawSentences = splitIntoSentences(text);
+      sentences = [];
+      let sentenceCharCursor = 0;
+      let wordCursor = 0;
+      for (let sIdx = 0; sIdx < rawSentences.length; sIdx++) {
+        const sText = rawSentences[sIdx];
+        const foundPos = text.indexOf(sText, sentenceCharCursor);
+        const startChar = foundPos >= 0 ? foundPos : sentenceCharCursor;
+        const endChar = startChar + sText.length;
+        const words = buildWords(sText, startChar, wordCursor);
+        const startWordIndex = wordCursor;
+        wordCursor += words.length;
+        sentenceCharCursor = endChar;
+        const sSpoken = mathToSpeech ? convertMathToSpeech(sText) : sText;
 
-    for (let sIdx = 0; sIdx < rawSentences.length; sIdx++) {
-      const sText = rawSentences[sIdx];
-      const foundPos = text.indexOf(sText, sentenceCharCursor);
-      const startChar = foundPos >= 0 ? foundPos : sentenceCharCursor;
-      const endChar = startChar + sText.length;
-      const words = buildWords(sText, startChar, wordCursor);
-      const startWordIndex = wordCursor;
-      wordCursor += words.length;
-      sentenceCharCursor = endChar;
-
-      const sSpoken = tableData
-        ? sText
-        : mathToSpeech
-          ? convertMathToSpeech(sText)
-          : sText;
-
-      sentences.push({
-        index: sIdx,
-        text: sText,
-        spokenText: sSpoken,
-        startChar,
-        endChar,
-        startWordIndex,
-        endWordIndex: Math.max(startWordIndex, wordCursor - 1),
-        words,
-        boxes: computeSentenceBoxes(group, startChar, endChar, text.length, pageWidth, pageHeight),
-      });
+        sentences.push({
+          index: sIdx,
+          text: sText,
+          spokenText: sSpoken,
+          startChar,
+          endChar,
+          startWordIndex,
+          endWordIndex: Math.max(startWordIndex, wordCursor - 1),
+          words,
+          boxes: computeSentenceBoxes(group, startChar, endChar, text.length, pageWidth, pageHeight),
+        });
+      }
     }
 
     const pageCharStart = pageCharCursor;
@@ -601,7 +874,6 @@ function computeSentenceBoxes(
 
     if (lineEnd <= startChar || lineStart >= endChar) continue;
 
-    // Interpolate X span inside the line when the sentence starts/ends mid-line
     const overlapStart = Math.max(0, startChar - lineStart) / Math.max(1, lineLen);
     const overlapEnd = Math.min(lineLen, endChar - lineStart) / Math.max(1, lineLen);
     const lineWidth = line.xEnd - line.xStart;
@@ -621,8 +893,6 @@ function computeSentenceBoxes(
 
 /**
  * Cross-page repeating header/footer detector.
- * Identifies short lines that appear at the top/bottom margin of >= 3 pages (or >= 50% of pages)
- * and tags them as 'header' / 'footer' so playback skips them by default.
  */
 export function markRepeatingHeadersFooters(pages: StructuredBlock[][]): void {
   if (pages.length < 3) return;

@@ -1,5 +1,5 @@
 import { convertMathToSpeech } from '../document-structuring/mathSpeech';
-import { formatTableForSpeech } from '../document-structuring/structurer';
+import { buildTableRowSentences } from '../document-structuring/structurer';
 import type {
   DocumentPageRecord,
   SentenceSpan,
@@ -50,34 +50,27 @@ export function buildPageReadingUnits(
     const block = blocks[bIdx];
 
     if (block.type === 'table' && block.tableData) {
-      const spoken = formatTableForSpeech(block.tableData, options.tableReadMode);
-      const fakeSentence: SentenceSpan = block.sentences[0] ?? {
-        index: 0,
-        text: block.text,
-        spokenText: spoken,
-        startChar: 0,
-        endChar: block.text.length,
-        startWordIndex: 0,
-        endWordIndex: Math.max(0, spoken.split(/\s+/).length - 1),
-        words: spoken.split(/\s+/).map((w, i) => ({
-          index: i,
-          text: w,
-          startChar: 0,
-          endChar: w.length,
-        })),
-        boxes: [block.box],
-      };
-      units.push({
-        unitIndex: units.length,
-        pageIndex: page.pageIndex,
-        block,
-        sentence: { ...fakeSentence, spokenText: spoken },
-        spokenText: spoken,
-        estimatedDurationSec: estimateSpokenDurationSec(spoken, 1),
-        isNewParagraph: true,
-        isNewPage: units.length === 0,
-      });
-      prevBlockId = block.id;
+      // Emit one readable sentence unit per table row (plus optional header intro)
+      // so users can pause, rewind, or repeat an individual row cleanly!
+      const rowSentences = buildTableRowSentences(
+        block.tableData,
+        options.tableReadMode,
+        options.mathToSpeech,
+        block.box,
+      );
+      for (const rs of rowSentences) {
+        units.push({
+          unitIndex: units.length,
+          pageIndex: page.pageIndex,
+          block,
+          sentence: rs,
+          spokenText: rs.spokenText,
+          estimatedDurationSec: estimateSpokenDurationSec(rs.spokenText, 1),
+          isNewParagraph: block.id !== prevBlockId,
+          isNewPage: units.length === 0,
+        });
+        prevBlockId = block.id;
+      }
       continue;
     }
 

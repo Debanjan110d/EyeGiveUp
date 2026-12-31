@@ -8,6 +8,7 @@ import {
   Menu,
   Settings,
   Upload,
+  User,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -19,10 +20,28 @@ import { DistractionFreeView } from './components/DistractionFree/DistractionFre
 import { BookmarksView, HistoryView } from './components/Study/StudyPanels';
 import { SettingsView } from './components/Settings/SettingsView';
 import { TransportBar } from './components/Layout/TransportBar';
+import { AuthModal } from './components/Auth/AuthModal';
+import { AdminPanel } from './components/Admin/AdminPanel';
 
 import { EyeGiveUpLogo, EyeGiveUpMark } from './components/Common/BrandLogo';
 
 export function App() {
+  // Separate standalone Admin Panel route — intentionally NOT linked anywhere in main UI.
+  const isAdminRoute =
+    typeof window !== 'undefined' && /^\/admin\/?$/i.test(window.location.pathname);
+
+  if (isAdminRoute) {
+    return (
+      <ErrorBoundary>
+        <AdminPanel />
+      </ErrorBoundary>
+    );
+  }
+
+  return <MainReaderApp />;
+}
+
+function MainReaderApp() {
   const init = useAppStore((s) => s.init);
   const initialized = useAppStore((s) => s.initialized);
   const online = useAppStore((s) => s.online);
@@ -35,6 +54,8 @@ export function App() {
   const liveAnnouncement = useAppStore((s) => s.liveAnnouncement);
   const settings = useAppStore((s) => s.settings);
   const modelDownload = useAppStore((s) => s.modelDownload);
+  const authUser = useAppStore((s) => s.authUser);
+  const setAuthModalOpen = useAppStore((s) => s.setAuthModalOpen);
 
   const setActiveView = useAppStore((s) => s.setActiveView);
   const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
@@ -261,6 +282,18 @@ export function App() {
             />
             <button
               type="button"
+              className="brutal-btn h-8 px-2.5 text-xs"
+              aria-label={authUser ? 'Open account profile' : 'Sign in or create free account'}
+              onClick={() => setAuthModalOpen(true)}
+            >
+              <User size={13} />
+              <span className="hidden md:inline">
+                {authUser ? authUser.email?.split('@')[0] || 'Account' : 'Sign In'}
+              </span>
+            </button>
+
+            <button
+              type="button"
               className="brutal-btn brutal-btn-accent h-8 px-3 text-xs"
               onClick={() => quickImportRef.current?.click()}
             >
@@ -391,6 +424,7 @@ export function App() {
         {/* Bottom persistent transport bar */}
         <TransportBar />
 
+        <AuthModal />
         <ToastContainer />
         <div className="sr-only" aria-live="polite" aria-atomic="true">
           {liveAnnouncement}
